@@ -22,6 +22,8 @@ const PTT_MIN_DURATION_MS: u64 = 300;
 const READY_POLL_INTERVAL_MS: u64 = 20;
 /// 等待首帧音频的最大轮询次数（20ms × 150 = 3 秒兜底）。
 const READY_POLL_TICKS: u32 = 150;
+/// 录音期间向气泡发送音量的间隔，约 30 帧每秒。
+const LEVEL_EMIT_INTERVAL_MS: u64 = 33;
 
 /// Register all 4 global shortcuts (2 voice + 2 image), each bound to its own template_id.
 pub fn register(app: &AppHandle, recorder: Arc<AudioRecorder>) -> Result<(), String> {
@@ -402,6 +404,21 @@ fn start_voice_recording(
     match recorder.start(&mic) {
         Ok(()) => {
             update_tray_icon(app_handle, true);
+
+            // 录音期间持续把音量发给气泡，声纹条高度跟随真实音量。
+            // 录音结束后循环退出，再补发一次 0 让声纹条回落。
+            {
+                let l_recorder = recorder.clone();
+                let l_app = app_handle.clone();
+                let l_gen = recording_gen.clone();
+                std::thread::spawn(move || {
+                    while l_gen.load(Ordering::SeqCst) == gen && l_recorder.is_recording() {
+                        crate::bubble::emit_level(&l_app, tid, l_recorder.current_level());
+                        std::thread::sleep(Duration::from_millis(LEVEL_EMIT_INTERVAL_MS));
+                    }
+                    crate::bubble::emit_level(&l_app, tid, 0.0);
+                });
+            }
 
             // 蓝牙耳机要先完成 HFP 握手才会送出第一帧音频，这段时间麦克风
             // 其实没在采集。气泡先停在 preparing，收到首个回调后再转 recording，

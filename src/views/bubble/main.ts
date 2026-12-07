@@ -7,43 +7,32 @@ let currentTaskId: number = 0
 
 type Look = {
   shape: 'is-round' | 'is-pill'
-  color: string
+  state: string
   label?: string
-  glyph?: string
-  dot?: boolean
-  cancel?: boolean
-  preparing?: boolean
 }
 
-// 所有状态共用一个 DOM 元素，只换形状类和配色类。重建元素会重放
-// bounceIn，看起来就是气泡在跳。
+// 所有状态共用一个 DOM 元素，只换形状类和状态类。重建元素会重放
+// bounceIn，看起来就是气泡在跳。各部分（声纹条、转圈、文字、图标）的
+// 显隐由 CSS 按状态类决定，这里不逐个改 display。
 const looks: Record<string, Look> = {
-  preparing:    { shape: 'is-round', color: 'c-recording', dot: true, preparing: true },
-  recording:    { shape: 'is-round', color: 'c-recording', dot: true },
-  transcribing: { shape: 'is-pill', color: 'c-thinking', label: 'Thinking...', cancel: true },
-  extracting:   { shape: 'is-pill', color: 'c-thinking', label: 'Thinking...', cancel: true },
-  optimizing:   { shape: 'is-pill', color: 'c-optimizing', label: 'Thinking...', cancel: true },
-  retrying:     { shape: 'is-pill', color: 'c-retrying', label: 'Thinking...', cancel: true },
-  completed:    { shape: 'is-round', color: 'c-completed', glyph: '✓' },
-  failed:       { shape: 'is-round', color: 'c-failed', glyph: '✕' },
+  preparing:    { shape: 'is-round', state: 's-preparing' },
+  recording:    { shape: 'is-round', state: 's-recording' },
+  transcribing: { shape: 'is-pill',  state: 's-transcribing', label: 'Thinking...' },
+  extracting:   { shape: 'is-pill',  state: 's-extracting',   label: 'Thinking...' },
+  optimizing:   { shape: 'is-pill',  state: 's-optimizing',   label: 'Thinking...' },
+  retrying:     { shape: 'is-pill',  state: 's-retrying',     label: 'Thinking...' },
+  completed:    { shape: 'is-round', state: 's-completed' },
+  failed:       { shape: 'is-round', state: 's-failed' },
 }
 
-function classFor(look: Look): string {
-  return `shape ${look.shape} ${look.color}${look.preparing ? ' is-preparing' : ''}`
-}
-
-function setPart(el: HTMLElement, selector: string, visible: boolean, text?: string) {
-  const node = el.querySelector(selector) as HTMLElement
-  node.style.display = visible ? 'inline-flex' : 'none'
-  if (text !== undefined) node.textContent = text
-}
+// 声纹条高度由音量驱动：Rust 每 33 毫秒发一次 RMS，这里换算成 0 到 1。
+// 正常说话的 RMS 约 0.05 到 0.15，开根号后小声也能看出起伏。
+const LEVEL_FULL_SCALE = 0.2
 
 function applyLook(el: HTMLElement, look: Look) {
-  el.className = classFor(look)
-  setPart(el, '.dot', !!look.dot)
-  setPart(el, '.label', !!look.label, look.label ?? '')
-  setPart(el, '.glyph', !!look.glyph, look.glyph ?? '')
-  setPart(el, '.cancel-btn', !!look.cancel)
+  el.className = `shape ${look.shape} ${look.state}`
+  el.querySelector('.label')!.textContent = look.label ?? ''
+  el.style.setProperty('--lv', '0')
 }
 
 function render(status: string) {
@@ -60,8 +49,14 @@ function render(status: string) {
   // 就是最终尺寸，不会从内容自然宽度过渡到 34px（那会看着像缺了半截）。
   const el = document.createElement('div')
   el.innerHTML =
-    `<span class="dot"></span><span class="label"></span>` +
-    `<span class="glyph"></span><span class="cancel-btn">✕</span>`
+    `<span class="bars"><i></i><i></i><i></i><i></i><i></i></span>` +
+    `<span class="spin">${'<i></i>'.repeat(12)}</span>` +
+    `<span class="label"></span><span class="cancel-btn">✕</span>` +
+    `<svg class="ok" viewBox="0 0 18 18"><path d="M4 10.5l4 4 6-8"/></svg>` +
+    `<svg class="no" viewBox="0 0 18 18"><path d="M5 5l8 8M13 5l-8 8"/></svg>`
+  el.querySelectorAll<HTMLElement>('.spin i').forEach((spoke, i) => {
+    spoke.style.setProperty('--i', String(i))
+  })
   applyLook(el, look)
   el.querySelector('.cancel-btn')!.addEventListener('mousedown', (e) => {
     e.preventDefault()
@@ -87,4 +82,12 @@ currentWindow.listen<{ taskNumber: number; status: string }>('update-bubble', (e
   const { taskNumber, status } = event.payload
   currentTaskId = taskNumber
   render(status)
+})
+
+currentWindow.listen<{ level: number }>('audio-level', (event) => {
+  const shape = bubble.querySelector('.shape') as HTMLElement | null
+  if (!shape) return
+  const level = Math.max(0, event.payload.level ?? 0)
+  const lv = Math.sqrt(Math.min(1, level / LEVEL_FULL_SCALE))
+  shape.style.setProperty('--lv', lv.toFixed(3))
 })
