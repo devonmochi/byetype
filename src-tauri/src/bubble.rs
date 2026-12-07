@@ -148,6 +148,16 @@ pub fn update(app: &AppHandle, task_id: u32, status: &str) -> Result<(), String>
     .map_err(|e| format!("Failed to update bubble: {}", e))
 }
 
+/// 把实时音量发给对应气泡窗口，驱动声纹条高度。气泡已隐藏时静默丢弃。
+pub fn emit_level(app: &AppHandle, task_id: u32, level: f32) {
+    let label = label_for(task_id);
+    let _ = app.emit_to(
+        &label,
+        "audio-level",
+        serde_json::json!({ "level": level }),
+    );
+}
+
 /// 把 bubble 定位到光标右下偏移处,超出屏幕则反向贴边。
 ///
 /// 坐标系约定:

@@ -1,6 +1,6 @@
 use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::SampleFormat;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -39,6 +39,8 @@ pub struct AudioRecorder {
     /// 首个音频回调是否已到达。蓝牙耳机要先完成 HFP 握手才会送数据，
     /// 这段时间 CoreAudio 不回调，用这个标志告诉 UI 何时真正可以开口。
     audio_started: Arc<AtomicBool>,
+    /// 最近一帧音频的 RMS（按 f32 位模式存），供气泡声纹条读取。
+    level: Arc<AtomicU32>,
 }
 
 // SAFETY: All fields are protected by Mutex. cpal::Stream is !Send/!Sync only
@@ -54,6 +56,7 @@ impl AudioRecorder {
             active: Mutex::new(None),
             start_instant: Mutex::new(None),
             audio_started: Arc::new(AtomicBool::new(false)),
+            level: Arc::new(AtomicU32::new(0)),
         }
     }
 
@@ -68,6 +71,11 @@ impl AudioRecorder {
     /// 本次录音是否已收到首个音频回调（即设备真正开始采集）。
     pub fn audio_started(&self) -> bool {
         self.audio_started.load(Ordering::SeqCst)
+    }
+
+    /// 最近一帧音频的 RMS（0 到 1），录音结束后归零。
+    pub fn current_level(&self) -> f32 {
+        f32::from_bits(self.level.load(Ordering::Relaxed))
     }
 
     pub fn start(&self, device_name: &str) -> Result<(), String> {
@@ -89,17 +97,21 @@ impl AudioRecorder {
 
         let samples: Arc<Mutex<Vec<f32>>> = Arc::new(Mutex::new(Vec::new()));
         self.audio_started.store(false, Ordering::SeqCst);
+        self.level.store(0f32.to_bits(), Ordering::Relaxed);
 
         let stream = match sample_format {
             SampleFormat::F32 => {
                 let sc = Arc::clone(&samples);
                 let started = Arc::clone(&self.audio_started);
+                let level = Arc::clone(&self.level);
                 device.build_input_stream(
                     &config,
                     move |data: &[f32], _: &cpal::InputCallbackInfo| {
-                        if !started.load(Ordering::Relaxed) && rms(data) > READY_RMS_THRESHOLD {
+                        let r = rms(data);
+                        if !started.load(Ordering::Relaxed) && r > READY_RMS_THRESHOLD {
                             started.store(true, Ordering::SeqCst);
                         }
+                        level.store(r.to_bits(), Ordering::Relaxed);
                         if let Ok(mut buf) = sc.try_lock() {
                             buf.extend_from_slice(data);
                         }
@@ -111,21 +123,22 @@ impl AudioRecorder {
             SampleFormat::I16 => {
                 let sc = Arc::clone(&samples);
                 let started = Arc::clone(&self.audio_started);
+                let level = Arc::clone(&self.level);
                 device.build_input_stream(
                     &config,
                     move |data: &[i16], _: &cpal::InputCallbackInfo| {
-                        if !started.load(Ordering::Relaxed) && !data.is_empty() {
-                            let sum: f32 = data
-                                .iter()
-                                .map(|&s| {
-                                    let f = s as f32 / 32768.0;
-                                    f * f
-                                })
-                                .sum();
-                            if (sum / data.len() as f32).sqrt() > READY_RMS_THRESHOLD {
-                                started.store(true, Ordering::SeqCst);
-                            }
+                        let sum: f32 = data
+                            .iter()
+                            .map(|&s| {
+                                let f = s as f32 / 32768.0;
+                                f * f
+                            })
+                            .sum();
+                        let r = if data.is_empty() { 0.0 } else { (sum / data.len() as f32).sqrt() };
+                        if !started.load(Ordering::Relaxed) && r > READY_RMS_THRESHOLD {
+                            started.store(true, Ordering::SeqCst);
                         }
+                        level.store(r.to_bits(), Ordering::Relaxed);
                         if let Ok(mut buf) = sc.try_lock() {
                             buf.extend(data.iter().map(|&s| s as f32 / 32768.0));
                         }
@@ -167,6 +180,7 @@ impl AudioRecorder {
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             *state = RecordingState::Idle;
             *self.start_instant.lock().unwrap() = None;
+            self.level.store(0f32.to_bits(), Ordering::Relaxed);
             (samples.clone(), recording.sample_rate, recording.channels)
         };
 
@@ -209,6 +223,7 @@ impl AudioRecorder {
 
         *state = RecordingState::Idle;
         *self.start_instant.lock().unwrap() = None;
+        self.level.store(0f32.to_bits(), Ordering::Relaxed);
         Ok(())
     }
 }
