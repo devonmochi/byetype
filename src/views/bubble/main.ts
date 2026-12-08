@@ -5,14 +5,6 @@ const bubble = document.getElementById('bubble')!
 const currentWindow = getCurrentWindow()
 let currentTaskId: number = 0
 
-// 胶囊主题：is-light 是浅色胶囊，is-dark 是深色胶囊。Rust 在气泡显示前读一次
-// 下方屏幕的亮度发过来（背景暗发 light，背景亮发 dark）；读不到时跟随系统外观，
-// 系统深色模式用浅色胶囊。
-type Theme = 'light' | 'dark'
-const systemTheme = (): Theme =>
-  window.matchMedia('(prefers-color-scheme: dark)').matches ? 'light' : 'dark'
-let theme: Theme = systemTheme()
-
 type Look = {
   shape: 'is-round' | 'is-pill'
   state: string
@@ -38,7 +30,7 @@ const looks: Record<string, Look> = {
 const LEVEL_FULL_SCALE = 0.2
 
 function applyLook(el: HTMLElement, look: Look) {
-  el.className = `shape is-${theme} ${look.shape} ${look.state}`
+  el.className = `shape ${look.shape} ${look.state}`
   el.querySelector('.label')!.textContent = look.label ?? ''
   el.style.setProperty('--lv', '0')
 }
@@ -80,10 +72,9 @@ currentWindow.listen('clear-bubble', () => {
   currentTaskId = 0
 })
 
-currentWindow.listen<{ taskNumber: number; status: string; theme?: Theme }>('show-bubble', (event) => {
-  const { taskNumber, status, theme: next } = event.payload
+currentWindow.listen<{ taskNumber: number; status: string }>('show-bubble', (event) => {
+  const { taskNumber, status } = event.payload
   currentTaskId = taskNumber
-  theme = next === 'light' || next === 'dark' ? next : systemTheme()
   render(status)
 })
 
