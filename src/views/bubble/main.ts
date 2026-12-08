@@ -12,7 +12,7 @@ type Look = {
 }
 
 // 所有状态共用一个 DOM 元素，只换形状类和状态类。重建元素会重放
-// bounceIn，看起来就是气泡在跳。各部分（声纹条、转圈、文字、图标）的
+// popIn，看起来就是气泡在跳。各部分（声纹条、转圈、文字、图标）的
 // 显隐由 CSS 按状态类决定，这里不逐个改 display。
 const looks: Record<string, Look> = {
   preparing:    { shape: 'is-round', state: 's-preparing' },
