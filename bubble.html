@@ -37,7 +37,7 @@
       background-color: var(--c);
       background-image: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(0, 0, 0, .04));
       border: 1px solid transparent;
-      animation: bounceIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      animation: popIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
       transition: width 0.32s cubic-bezier(0.4, 0, 0.2, 1),
                   border-radius 0.32s cubic-bezier(0.4, 0, 0.2, 1),
                   background-color 0.3s ease;
@@ -132,11 +132,11 @@
     }
 
     /* === 动画 ===
-       bounceIn 峰值从 1.18 降到 1.06：药丸宽 130px，1.18 倍会超出
-       140px 的气泡窗口被系统裁掉，看起来就是弹出时缺了两边。 */
-    @keyframes bounceIn {
-      0%   { transform: scale(0.4); opacity: 0; }
-      55%  { transform: scale(1.06); opacity: 1; }
+       popIn 从 85% 放大到 100%，不过冲。原先从 40% 弹到 106% 再回落：
+       放大过程中圆形边缘的裁剪跟着一起被放大，边缘会发糊或被切，看起来
+       像上下左右被截断；药丸在峰值也会超出 140px 的气泡窗口被裁掉两边。 */
+    @keyframes popIn {
+      0%   { transform: scale(0.85); opacity: 0; }
       100% { transform: scale(1); opacity: 1; }
     }
     @keyframes barJit {
