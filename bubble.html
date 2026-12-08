@@ -11,13 +11,13 @@
     }
 
     /* === 唯一的气泡元素 ===
-       容器是中性深色，只有细描边和很小的投影，不带彩色光晕。
+       容器是中性深色，只有细描边，不带彩色光晕和投影。
        状态色只作用在内容上（转圈、图标），所以七个状态看得出区别，
        气泡本身不会到处发光。底色不用纯黑，改用苹果深灰并加一圈浅色
        细描边：暗黑模式下气泡压在深色窗口上，纯黑会整个融进去看不见。
        描边用 border 画在形状内侧，四边粗细一致。不用外扩阴影加顶部高光，
-       那会让上边比下边粗一圈。投影只留 3px 模糊：气泡窗口两侧只有 5px
-       余量，投影再大就会被窗口裁出一条硬边。
+       那会让上边比下边粗一圈。也不加向下偏移的投影：投影只落在胶囊下面，
+       药丸状态下就是一条比上边更深的黑线。
        主题由脚本按系统外观加 is-light 或 is-dark：系统深色模式用浅色胶囊
        （is-light），浅色模式用深色胶囊（is-dark）。
        首次插入时就带上最终的类，所以初始渲染不会触发过渡（否则宽度会从
@@ -34,7 +34,6 @@
       --lv: 0;                      /* 音量 0 到 1，由 audio-level 事件改写 */
       background: #2c2c2e;
       border: 1px solid rgba(255, 255, 255, .2);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
       animation: bounceIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
       transition: width 0.32s cubic-bezier(0.4, 0, 0.2, 1),
                   border-radius 0.32s cubic-bezier(0.4, 0, 0.2, 1);
@@ -48,18 +47,19 @@
       justify-content: flex-start; gap: 7px;
     }
 
-    /* 深色胶囊（浅色模式用）：描边加亮，外加一圈深色描边，压在深色窗口上也看得见 */
+    /* 深色胶囊（浅色模式用）：描边加亮，外加一圈深色描边，压在深色窗口上也看得见。
+       外圈四边一样粗，不加投影。 */
     .shape.is-dark {
       border-color: rgba(255, 255, 255, .45);
-      box-shadow: 0 0 0 1px rgba(0, 0, 0, .4), 0 1px 3px rgba(0, 0, 0, .35);
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, .4);
     }
 
-    /* 浅色胶囊（深色模式用）：内容换成深色，状态色用浅色外观下的一套 */
+    /* 浅色胶囊（深色模式用）：内容换成深色，状态色用浅色外观下的一套。
+       只留一圈描边，不加外圈和投影，下面不会多出一条黑线。 */
     .shape.is-light {
       color: #1c1c1e;
       background: #e5e5ea;
       border-color: rgba(0, 0, 0, .3);
-      box-shadow: 0 0 0 1px rgba(0, 0, 0, .18), 0 1px 3px rgba(0, 0, 0, .35);
     }
     .is-light.s-preparing    { --acc: #8e8e93; --acc2: #aeaeb2; }
     .is-light.s-recording    { --acc: #1c1c1e; --acc2: #3a3a3c; }
