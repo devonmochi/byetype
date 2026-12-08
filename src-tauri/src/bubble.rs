@@ -7,6 +7,15 @@ const OFFSET_X: f64 = 10.0;
 const OFFSET_Y: f64 = 10.0;
 const MAX_BUBBLES: u32 = 3;
 
+/// 取样区域：胶囊在气泡窗口里居中，取药丸所在的 130×34（逻辑点）。
+#[cfg(target_os = "macos")]
+const SAMPLE_WIDTH: f64 = 130.0;
+#[cfg(target_os = "macos")]
+const SAMPLE_HEIGHT: f64 = 34.0;
+/// 取样区域的平均灰度低于这个值就算背景暗，用浅色胶囊。
+#[cfg(target_os = "macos")]
+const DARK_GRAY: u64 = 120;
+
 /// Generation counter per bubble slot — prevents stale delayed hides
 static SHOW_GEN: [AtomicU32; 3] = [
     AtomicU32::new(0),
@@ -102,7 +111,14 @@ fn show_status(app: &AppHandle, label: &str, task_id: u32) -> Result<(), String>
         let _ = app.emit_to(label, "clear-bubble", serde_json::json!({}));
 
         // 光标右下偏移,超出屏幕则反向贴边
-        position_near_cursor(&win, cx, cy);
+        let top_left = position_near_cursor(&win, cx, cy);
+
+        // 显示前读一次气泡下方的屏幕亮度：背景暗就用浅色胶囊，背景亮就用深色胶囊。
+        // 读不到（没有屏幕录制权限、截图失败）时前端跟随系统外观。
+        #[cfg(target_os = "macos")]
+        let theme = top_left.and_then(|(x, y)| background_theme(x, y));
+        #[cfg(not(target_os = "macos"))]
+        let theme: Option<&str> = None;
 
         // Show window BEFORE emitting events — on Windows, WebView2 may not
         // process events while the window is hidden.
@@ -126,10 +142,14 @@ fn show_status(app: &AppHandle, label: &str, task_id: u32) -> Result<(), String>
         {
             let _ = win.show();
         }
+        let mut payload = serde_json::json!({ "taskNumber": task_id, "status": "preparing" });
+        if let Some(theme) = theme {
+            payload["theme"] = serde_json::Value::from(theme);
+        }
         let _ = app.emit_to(
             label,
             "show-bubble",
-            serde_json::json!({ "taskNumber": task_id, "status": "preparing" }),
+            payload,
         );
     } else {
         eprintln!("[Bubble] Window {} not found in pool", label);
@@ -163,7 +183,9 @@ pub fn emit_level(app: &AppHandle, task_id: u32, level: f32) {
 /// 坐标系约定:
 /// - macOS: 光标 (CGEvent) 与 Monitor API 都用逻辑点 → LogicalPosition。
 /// - Windows: 光标 (GetCursorPos) 与 Monitor API 都用物理像素 → PhysicalPosition。
-fn position_near_cursor(win: &WebviewWindow, cx: f64, cy: f64) {
+///
+/// 返回 macOS 上气泡左上角的逻辑坐标,供取样背景亮度用;其他平台返回 None。
+fn position_near_cursor(win: &WebviewWindow, cx: f64, cy: f64) -> Option<(f64, f64)> {
     let monitors = match win.available_monitors() {
         Ok(m) if !m.is_empty() => m,
         _ => {
@@ -174,7 +196,7 @@ fn position_near_cursor(win: &WebviewWindow, cx: f64, cy: f64) {
             #[cfg(not(target_os = "windows"))]
             { let _ = win.set_position(tauri::Position::Logical(
                 tauri::LogicalPosition::new(cx + OFFSET_X, cy + OFFSET_Y))); }
-            return;
+            return None;
         }
     };
 
@@ -198,6 +220,7 @@ fn position_near_cursor(win: &WebviewWindow, cx: f64, cy: f64) {
         let _ = win.set_position(tauri::Position::Logical(
             tauri::LogicalPosition::new(x, y),
         ));
+        Some((x, y))
     }
 
     #[cfg(target_os = "windows")]
@@ -225,6 +248,7 @@ fn position_near_cursor(win: &WebviewWindow, cx: f64, cy: f64) {
         let _ = win.set_position(tauri::Position::Physical(
             tauri::PhysicalPosition::new(x as i32, y as i32),
         ));
+        None
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
@@ -232,7 +256,85 @@ fn position_near_cursor(win: &WebviewWindow, cx: f64, cy: f64) {
         let _ = win.set_position(tauri::Position::Logical(
             tauri::LogicalPosition::new(cx + OFFSET_X, cy + OFFSET_Y),
         ));
+        None
     }
+}
+
+/// 读气泡下方一块屏幕的平均亮度,决定气泡用浅色还是深色。
+///
+/// 返回 "light"(背景暗,用浅色胶囊)或 "dark"(背景亮,用深色胶囊)。
+/// 没有屏幕录制权限、找不到显示器或截图失败时返回 None,前端改用系统外观。
+#[cfg(target_os = "macos")]
+fn background_theme(x: f64, y: f64) -> Option<&'static str> {
+    use core_graphics::access::ScreenCaptureAccess;
+    use core_graphics::display::CGDisplay;
+    use core_graphics::geometry::{CGPoint, CGRect, CGSize};
+
+    // 没有权限时截图只有壁纸,亮度不可信。首次会弹一次系统授权框。
+    let access = ScreenCaptureAccess::default();
+    if !access.preflight() {
+        access.request();
+        return None;
+    }
+
+    let rect = CGRect::new(
+        &CGPoint::new(
+            x + (BUBBLE_WIDTH - SAMPLE_WIDTH) / 2.0,
+            y + (BUBBLE_HEIGHT - SAMPLE_HEIGHT) / 2.0,
+        ),
+        &CGSize::new(SAMPLE_WIDTH, SAMPLE_HEIGHT),
+    );
+    let display = CGDisplay::active_displays()
+        .ok()?
+        .into_iter()
+        .map(CGDisplay::new)
+        .find(|d| {
+            let b = d.bounds();
+            rect.origin.x >= b.origin.x
+                && rect.origin.x < b.origin.x + b.size.width
+                && rect.origin.y >= b.origin.y
+                && rect.origin.y < b.origin.y + b.size.height
+        })?;
+    let gray = average_gray(&display.image_for_rect(rect)?)?;
+    Some(if gray < DARK_GRAY { "light" } else { "dark" })
+}
+
+/// 截图的平均灰度(0 到 255)。隔行隔列取样,只看颜色通道,不看透明度。
+#[cfg(target_os = "macos")]
+fn average_gray(image: &core_graphics::image::CGImage) -> Option<u64> {
+    let bpp = (image.bits_per_pixel() / 8) as usize;
+    let width = image.width() as usize;
+    let height = image.height() as usize;
+    let row = image.bytes_per_row() as usize;
+    if bpp < 3 || width == 0 || height == 0 || row < width * bpp {
+        return None;
+    }
+    let data = image.data();
+    let bytes = data.bytes();
+    if bytes.len() < row * height {
+        return None;
+    }
+
+    let mut samples: Vec<&[u8]> = Vec::new();
+    for yy in (0..height).step_by(2) {
+        let line = &bytes[yy * row..yy * row + width * bpp];
+        for px in line.chunks_exact(bpp).step_by(2) {
+            samples.push(px);
+        }
+    }
+    if samples.is_empty() {
+        return None;
+    }
+
+    // 32 位像素里有一个字节是透明度。屏幕内容不透明,透明度恒为 255:
+    // 每个像素首字节都是 255 时,首字节是透明度,颜色从第二个字节取。
+    let skip_first = bpp == 4 && samples.iter().all(|p| p[0] == 255);
+    let mut sum = 0u64;
+    for px in &samples {
+        let c = if skip_first { &px[1..4] } else { &px[0..3] };
+        sum += (c[0] as u64 + c[1] as u64 + c[2] as u64) / 3;
+    }
+    Some(sum / samples.len() as u64)
 }
 
 /// 选位:光标右下放得下就右下,否则反向(左上),最后 clamp 到屏内兜底。
