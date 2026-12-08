@@ -18,6 +18,8 @@
        描边用 border 画在形状内侧，四边粗细一致。不用外扩阴影加顶部高光，
        那会让上边比下边粗一圈。投影只留 3px 模糊：气泡窗口两侧只有 5px
        余量，投影再大就会被窗口裁出一条硬边。
+       主题由脚本加 is-light 或 is-dark：显示前读一次下方屏幕的亮度，
+       背景暗用浅色胶囊（is-light），背景亮用这里的深色胶囊。
        首次插入时就带上最终的类，所以初始渲染不会触发过渡（否则宽度会从
        内容自然宽度收到 34px，看起来像弹出时缺了半截）。 */
     .shape {
@@ -45,6 +47,25 @@
       padding: 0 8px 0 11px;
       justify-content: flex-start; gap: 7px;
     }
+
+    /* 浅色胶囊：背景偏暗时用。内容换成深色，状态色用浅色外观下的一套 */
+    .shape.is-light {
+      color: #1c1c1e;
+      background: #e5e5ea;
+      border-color: rgba(0, 0, 0, .3);
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, .18), 0 1px 3px rgba(0, 0, 0, .35);
+    }
+    .is-light.s-preparing    { --acc: #8e8e93; --acc2: #aeaeb2; }
+    .is-light.s-recording    { --acc: #1c1c1e; --acc2: #3a3a3c; }
+    .is-light.s-transcribing { --acc: #af52de; --acc2: #c77dff; }
+    .is-light.s-extracting   { --acc: #af52de; --acc2: #c77dff; }
+    .is-light.s-optimizing   { --acc: #1a9bd7; --acc2: #5ac8fa; }
+    .is-light.s-retrying     { --acc: #ff9500; --acc2: #ffb340; }
+    .is-light.s-completed    { --acc: #34c759; --acc2: #66e08a; }
+    .is-light.s-failed       { --acc: #ff3b30; --acc2: #ff8a80; }
+    .is-light .label { color: rgba(28, 28, 30, .92); }
+    .is-light .cancel-btn { color: rgba(28, 28, 30, .45); }
+    .is-light .cancel-btn:hover { color: rgba(28, 28, 30, .9); }
 
     /* 状态色：只给内容用，苹果系统色 */
     .s-preparing    { --acc: #e5e5ea; --acc2: #aeaeb2; }
