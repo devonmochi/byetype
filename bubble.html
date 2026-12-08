@@ -3,7 +3,9 @@
 <head>
   <style>
     * { margin: 0; padding: 0; }
-    html, body { background: transparent !important; overflow: visible; }
+    /* overflow: hidden：内容超出窗口时窗口底部会出现横向滚动条，看上去是胶囊
+       下方远处的一条黑线。窗口本身就会裁掉窗口外的内容，这里禁止滚动即可。 */
+    html, body { background: transparent !important; overflow: hidden; }
 
     #bubble {
       width: 100%; height: 100%;
@@ -25,6 +27,7 @@
     .shape {
       position: relative;
       box-sizing: border-box;
+      overflow: hidden;
       width: 34px; height: 34px;
       border-radius: 17px;
       display: inline-flex; align-items: center; justify-content: center;
@@ -40,6 +43,8 @@
     }
 
     /* 形状：圆形（准备/录音/完成/失败） 与 药丸（各种 Thinking） */
+    /* 圆形变药丸的 0.32 秒里，文字和叉号比还没展开的胶囊宽：overflow: hidden
+       把它们裁在胶囊内，文字随胶囊展开逐渐露出，也不会把窗口撑出滚动条。 */
     .shape.is-round { width: 34px; border-radius: 50%; }
     .shape.is-pill  {
       width: 130px; border-radius: 17px;
