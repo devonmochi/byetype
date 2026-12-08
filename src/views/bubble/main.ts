@@ -30,10 +30,7 @@ const looks: Record<string, Look> = {
 const LEVEL_FULL_SCALE = 0.2
 
 function applyLook(el: HTMLElement, look: Look) {
-  // 主题跟随系统外观：系统深色模式用浅色胶囊，浅色模式用深色胶囊。
-  // 每次换状态都重新读一次外观，气泡显示期间切换系统外观也能跟上。
-  const light = window.matchMedia('(prefers-color-scheme: dark)').matches
-  el.className = `shape ${light ? 'is-light' : 'is-dark'} ${look.shape} ${look.state}`
+  el.className = `shape ${look.shape} ${look.state}`
   el.querySelector('.label')!.textContent = look.label ?? ''
   el.style.setProperty('--lv', '0')
 }

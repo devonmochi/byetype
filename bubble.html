@@ -13,15 +13,12 @@
     }
 
     /* === 唯一的气泡元素 ===
-       容器是中性深色，只有细描边，不带彩色光晕和投影。
-       状态色只作用在内容上（转圈、图标），所以七个状态看得出区别，
-       气泡本身不会到处发光。底色不用纯黑，改用苹果深灰并加一圈浅色
-       细描边：暗黑模式下气泡压在深色窗口上，纯黑会整个融进去看不见。
-       描边用 border 画在形状内侧，四边粗细一致。不用外扩阴影加顶部高光，
-       那会让上边比下边粗一圈。也不加向下偏移的投影：投影只落在胶囊下面，
-       药丸状态下就是一条比上边更深的黑线。
-       主题由脚本按系统外观加 is-light 或 is-dark：系统深色模式用浅色胶囊
-       （is-light），浅色模式用深色胶囊（is-dark）。
+       风格照 logo：彩色底、白色图形。底色是纯色加一层固定的上下明暗
+       （logo 的橙色是上浅下深），不带描边、投影和彩色光晕。
+       底色按状态换：准备、录音、转写用 logo 的橙色，优化用蓝色，重试用紫色，
+       完成用绿色，失败用红色。子状态切换时底色 0.3 秒渐变，不跳色。
+       不再跟随系统外观变深浅：橙色在深色和浅色背景上都看得清。
+       1px 透明边框只占位：圆形变药丸时内容的左右位置不会跳。
        首次插入时就带上最终的类，所以初始渲染不会触发过渡（否则宽度会从
        内容自然宽度收到 34px，看起来像弹出时缺了半截）。 */
     .shape {
@@ -35,83 +32,72 @@
       color: white; font-size: 13px; font-weight: 500;
       font-family: -apple-system, sans-serif;
       --lv: 0;                      /* 音量 0 到 1，由 audio-level 事件改写 */
-      background: #2c2c2e;
-      border: 1px solid rgba(255, 255, 255, .2);
+      --c: #ff7f37;                 /* 底色，由状态类改写 */
+      --acc: #fff; --acc2: #fff;    /* 内容色：全部白色 */
+      background-color: var(--c);
+      background-image: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(0, 0, 0, .04));
+      border: 1px solid transparent;
       animation: bounceIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
       transition: width 0.32s cubic-bezier(0.4, 0, 0.2, 1),
-                  border-radius 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+                  border-radius 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+                  background-color 0.3s ease;
     }
 
-    /* 形状：圆形（准备/录音/完成/失败） 与 药丸（各种 Thinking） */
-    /* 圆形变药丸的 0.32 秒里，文字和叉号比还没展开的胶囊宽：overflow: hidden
+    /* 形状：圆形（准备/录音/完成/失败） 与 药丸（各种 Thinking）。
+       圆形变药丸的 0.32 秒里，文字和叉号比还没展开的胶囊宽：overflow: hidden
        把它们裁在胶囊内，文字随胶囊展开逐渐露出，也不会把窗口撑出滚动条。 */
     .shape.is-round { width: 34px; border-radius: 50%; }
     .shape.is-pill  {
       width: 130px; border-radius: 17px;
-      padding: 0 8px 0 11px;
-      justify-content: flex-start; gap: 7px;
+      padding: 0 7px 0 8px;
+      justify-content: flex-start; gap: 6px;
     }
 
-    /* 深色胶囊（浅色模式用）：描边加亮，外加一圈深色描边，压在深色窗口上也看得见。
-       外圈四边一样粗，不加投影。 */
-    .shape.is-dark {
-      border-color: rgba(255, 255, 255, .45);
-      box-shadow: 0 0 0 1px rgba(0, 0, 0, .4);
-    }
-
-    /* 浅色胶囊（深色模式用）：内容换成深色，状态色用浅色外观下的一套。
-       只留一圈描边，不加外圈和投影，下面不会多出一条黑线。 */
-    .shape.is-light {
-      color: #1c1c1e;
-      background: #e5e5ea;
-      border-color: rgba(0, 0, 0, .3);
-    }
-    .is-light.s-preparing    { --acc: #8e8e93; --acc2: #aeaeb2; }
-    .is-light.s-recording    { --acc: #1c1c1e; --acc2: #3a3a3c; }
-    .is-light.s-transcribing { --acc: #af52de; --acc2: #c77dff; }
-    .is-light.s-extracting   { --acc: #af52de; --acc2: #c77dff; }
-    .is-light.s-optimizing   { --acc: #1a9bd7; --acc2: #5ac8fa; }
-    .is-light.s-retrying     { --acc: #ff9500; --acc2: #ffb340; }
-    .is-light.s-completed    { --acc: #34c759; --acc2: #66e08a; }
-    .is-light.s-failed       { --acc: #ff3b30; --acc2: #ff8a80; }
-    .is-light .label { color: rgba(28, 28, 30, .92); }
-    .is-light .cancel-btn { color: rgba(28, 28, 30, .45); }
-    .is-light .cancel-btn:hover { color: rgba(28, 28, 30, .9); }
-
-    /* 状态色：只给内容用，苹果系统色 */
-    .s-preparing    { --acc: #e5e5ea; --acc2: #aeaeb2; }
-    .s-recording    { --acc: #ffffff; --acc2: #d1d1d6; }
-    .s-transcribing { --acc: #bf5af2; --acc2: #da8fff; }
-    .s-extracting   { --acc: #bf5af2; --acc2: #da8fff; }
-    .s-optimizing   { --acc: #64d2ff; --acc2: #a5f3fc; }
-    .s-retrying     { --acc: #ff9f0a; --acc2: #ffd60a; }
-    .s-completed    { --acc: #30d158; --acc2: #66e08a; }
-    .s-failed       { --acc: #ff453a; --acc2: #ff8a80; }
+    /* 底色按状态换；准备、录音、转写、提取留在 logo 的橙色上 */
+    .s-optimizing { --c: #0a84ff; }
+    .s-retrying   { --c: #8e44d9; }
+    .s-completed  { --c: #34c759; }
+    .s-failed     { --c: #ff3b30; }
 
     /* 内容元素：按状态显隐，样式由状态类决定，脚本只换类名 */
     .shape > * { position: relative; z-index: 1; }
     .bars, .spin, .label, .cancel-btn, .ok, .no { display: none; }
 
-    /* 录音：白色声纹条，高度由音量驱动，条上只加轻微抖动 */
-    .bars { align-items: center; gap: 2px; height: 18px; }
-    .s-recording .bars { display: inline-flex; }
+    /* 五根条：圆形里是录音的声纹条，高度由音量驱动；药丸里是 Thinking 的
+       波浪，高度固定。条宽和五根条的高矮比例照 logo（中间最高）。 */
+    .bars { align-items: center; gap: 1.5px; height: 18px; }
+    .s-recording .bars, .is-pill .bars { display: inline-flex; }
     .bars i {
-      display: block; width: 3px;
+      display: block; width: 4px;
       height: calc(4px + (var(--h) - 4px) * var(--lv));
-      border-radius: 1.5px;
-      background: linear-gradient(180deg, var(--acc), var(--acc2));
+      border-radius: 2px;
+      background: var(--acc);
       transition: height 0.12s linear;
       animation: barJit 0.95s ease-in-out infinite;
     }
-    .bars i:nth-child(1) { --h: 11px; animation-delay: -0.15s; }
-    .bars i:nth-child(2) { --h: 16px; animation-delay: -0.45s; }
-    .bars i:nth-child(3) { --h: 13px; animation-delay: -0.25s; }
-    .bars i:nth-child(4) { --h: 18px; animation-delay: -0.6s; }
-    .bars i:nth-child(5) { --h: 10px; animation-delay: -0.35s; }
+    .bars i:nth-child(1) { --h: 9px;  --i: 0; animation-delay: -0.15s; }
+    .bars i:nth-child(2) { --h: 20px; --i: 1; animation-delay: -0.45s; }
+    .bars i:nth-child(3) { --h: 26px; --i: 2; animation-delay: -0.25s; }
+    .bars i:nth-child(4) { --h: 20px; --i: 3; animation-delay: -0.6s; }
+    .bars i:nth-child(5) { --h: 9px;  --i: 4; animation-delay: -0.35s; }
 
-    /* 准备与思考：12 根辐条依次变暗的转圈 */
+    /* Thinking：五根条依次起伏，从左到右传一道波浪 */
+    .is-pill .bars i {
+      width: 3px; border-radius: 1.5px;
+      height: var(--h2);
+      transition: none;
+      animation: barWave 1.1s ease-in-out infinite;
+      animation-delay: calc(var(--i) * -0.11s);
+    }
+    .is-pill .bars i:nth-child(1) { --h2: 6px; }
+    .is-pill .bars i:nth-child(2) { --h2: 12px; }
+    .is-pill .bars i:nth-child(3) { --h2: 18px; }
+    .is-pill .bars i:nth-child(4) { --h2: 12px; }
+    .is-pill .bars i:nth-child(5) { --h2: 6px; }
+
+    /* 准备：12 根辐条依次变暗的转圈 */
     .spin { position: relative; width: 14px; height: 14px; flex: none; }
-    .s-preparing .spin, .is-pill .spin { display: block; }
+    .s-preparing .spin { display: block; }
     .spin i {
       position: absolute; left: 50%; top: 50%;
       width: 2px; height: 4px; margin: -2px 0 0 -1px;
@@ -121,16 +107,16 @@
       animation-delay: calc(var(--i) * -1s / 12);
     }
 
-    .label { font-size: 13px; font-weight: 500; letter-spacing: .1px; color: rgba(255, 255, 255, .92); }
+    .label { font-size: 13px; font-weight: 500; letter-spacing: .1px; color: #fff; }
     .is-pill .label { display: inline-block; }
     .cancel-btn {
       margin-left: auto;
-      color: rgba(255, 255, 255, .42);
+      color: rgba(255, 255, 255, .72);
       font-size: 12px; font-weight: 600; line-height: 1;
       cursor: pointer; padding: 0 2px;
       transition: color 0.15s;
     }
-    .cancel-btn:hover { color: rgba(255, 255, 255, .9); }
+    .cancel-btn:hover { color: #fff; }
     .is-pill .cancel-btn { display: inline-flex; }
 
     /* 完成与失败：图标描边一次性画完，之后静止 */
@@ -155,6 +141,10 @@
     }
     @keyframes barJit {
       0%, 100% { transform: scaleY(0.72); }
+      50%      { transform: scaleY(1); }
+    }
+    @keyframes barWave {
+      0%, 100% { transform: scaleY(0.3); }
       50%      { transform: scaleY(1); }
     }
     @keyframes spoke {
