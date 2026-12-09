@@ -29,10 +29,10 @@ pub fn create(app: &AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let sep1 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
     let about_item =
-        MenuItem::with_id(app, "about", "关于 ByeType", true, None::<&str>).map_err(|e| e.to_string())?;
+        MenuItem::with_id(app, "about", "关于", true, None::<&str>).map_err(|e| e.to_string())?;
     let sep2 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
     let quit_item =
-        MenuItem::with_id(app, "quit", "退出 ByeType", true, Some("CmdOrControl+Q")).map_err(|e| e.to_string())?;
+        MenuItem::with_id(app, "quit", "退出", true, Some("CmdOrControl+Q")).map_err(|e| e.to_string())?;
 
     let menu = Menu::with_items(
         app,
@@ -52,17 +52,10 @@ pub fn create(app: &AppHandle) -> Result<(), String> {
     let icon = tauri::image::Image::from_bytes(icon_bytes)
         .map_err(|e| format!("Failed to load tray icon: {}", e))?;
 
-    let mut builder = TrayIconBuilder::with_id("main-tray")
+    TrayIconBuilder::with_id("main-tray")
         .icon(icon)
         .tooltip("ByeType")
-        .menu(&menu);
-
-    #[cfg(target_os = "macos")]
-    {
-        builder = builder.icon_as_template(true);
-    }
-
-    builder
+        .menu(&menu)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "settings" => {
                 show_settings(app);
