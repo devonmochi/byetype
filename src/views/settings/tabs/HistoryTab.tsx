@@ -77,20 +77,39 @@ function getStageInfo(record: HistoryRecord, retryStage?: string): StageInfo {
 
 function StageIndicator({ status }: { status: StageStatus }) {
   const colors: Record<StageStatus, string> = {
-    success: '#34c759',
-    error: '#ff3b30',
+    success: 'var(--success-color)',
+    error: 'var(--danger-color)',
     pending: 'var(--text-disabled)',
-    processing: '#ff9500'
+    processing: 'var(--warning-color)',
   }
   const filled = status !== 'pending'
   return (
-    <span style={{
-      color: colors[status],
-      fontSize: 8,
-      flexShrink: 0
-    }}>
+    <span
+      className="history-stage-icon"
+      aria-hidden="true"
+      style={{ color: colors[status] }}
+    >
       {filled ? '\u25CF' : '\u25CB'}
     </span>
+  )
+}
+
+function MicIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="5.8" y="2" width="4.4" height="7.5" rx="2.2" />
+      <path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2" />
+    </svg>
+  )
+}
+
+function ImageIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="3" width="12" height="10" rx="2" />
+      <circle cx="5.8" cy="6.5" r="1" />
+      <path d="M2.5 11.5 6 8.5l2.5 2 2-1.8 3 2.8" />
+    </svg>
   )
 }
 
@@ -108,13 +127,24 @@ function CopyButton({ text }: { text: string }) {
   }, [text])
 
   return (
-    <span
-      className="history-copy-btn"
+    <button
+      type="button"
+      className={`history-copy-btn${copied ? ' copied' : ''}`}
       onClick={handleCopy}
       title={copied ? '已复制' : '复制'}
+      aria-label={copied ? '已复制' : '复制文本'}
     >
-      {copied ? '\u2713' : '\uD83D\uDCCB'}
-    </span>
+      {copied ? (
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+        </svg>
+      ) : (
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+          <path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" />
+        </svg>
+      )}
+    </button>
   )
 }
 
@@ -159,7 +189,7 @@ function RecordRow({ record, retryStage, onRetry }: RecordRowProps) {
       <div className="history-row">
         <div className="history-row-top">
           <span className="history-time">
-            <span style={{ marginRight: 4 }}>{'\uD83D\uDCF7'}</span>
+            <ImageIcon />
             {formatTime(record.createdAt)}
           </span>
           <div className="history-pipeline">
@@ -181,7 +211,7 @@ function RecordRow({ record, retryStage, onRetry }: RecordRowProps) {
             <span className="history-text-label">识别</span>
             <span
               className="history-text-content"
-              style={info.extract.status === 'error' ? { color: '#ff3b30' } : undefined}
+              style={info.extract.status === 'error' ? { color: 'var(--danger-color)' } : undefined}
               title={info.extract.text}
             >
               {info.extract.text}
@@ -202,7 +232,7 @@ function RecordRow({ record, retryStage, onRetry }: RecordRowProps) {
     <div className="history-row">
       <div className="history-row-top">
         <span className="history-time">
-          <span style={{ marginRight: 4 }}>{'\uD83C\uDFA4'}</span>
+          <MicIcon />
           {formatTime(record.createdAt)}
         </span>
         <div className="history-pipeline">
@@ -226,7 +256,7 @@ function RecordRow({ record, retryStage, onRetry }: RecordRowProps) {
           <span className="history-text-label">转写</span>
           <span
             className="history-text-content"
-            style={info.transcribe.status === 'error' ? { color: '#ff3b30' } : info.transcribe.status === 'processing' ? { color: '#ff9500' } : undefined}
+            style={info.transcribe.status === 'error' ? { color: 'var(--danger-color)' } : info.transcribe.status === 'processing' ? { color: 'var(--warning-color)' } : undefined}
             title={info.transcribe.text}
           >
             {info.transcribe.text}
@@ -239,7 +269,7 @@ function RecordRow({ record, retryStage, onRetry }: RecordRowProps) {
           <span className="history-text-label">优化</span>
           <span
             className="history-text-content"
-            style={info.optimize.status === 'error' ? { color: '#ff3b30' } : info.optimize.status === 'processing' ? { color: '#ff9500' } : undefined}
+            style={info.optimize.status === 'error' ? { color: 'var(--danger-color)' } : info.optimize.status === 'processing' ? { color: 'var(--warning-color)' } : undefined}
             title={info.optimize.text}
           >
             {info.optimize.text}
@@ -319,7 +349,6 @@ export function HistoryTab() {
 
   return (
     <div>
-      <h2 className="content-title">历史记录</h2>
       {records.length === 0 ? (
         <div className="history-empty">暂无记录</div>
       ) : (

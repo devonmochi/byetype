@@ -564,6 +564,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "tokio-util",
+ "window-vibrancy",
  "windows-sys 0.59.0",
  "xcap",
  "zip 2.4.2",

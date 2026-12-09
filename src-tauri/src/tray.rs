@@ -1,12 +1,12 @@
 use tauri::{
-    menu::{Menu, MenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager,
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 /// Show the settings window by moving it back on-screen and focusing it.
-fn show_settings(app: &AppHandle) {
+pub fn show_settings(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("settings") {
         // Temporarily become a Regular app so macOS activates the window
         #[cfg(target_os = "macos")]
@@ -21,16 +21,18 @@ fn show_settings(app: &AppHandle) {
 }
 
 pub fn create(app: &AppHandle) -> Result<(), String> {
-    let settings_item = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)
+    let settings_item = MenuItem::with_id(app, "settings", "设置…", true, Some("CmdOrControl+,"))
         .map_err(|e| e.to_string())?;
     let history_item = MenuItem::with_id(app, "history", "历史记录", true, None::<&str>)
         .map_err(|e| e.to_string())?;
     let learning_item = MenuItem::with_id(app, "auto_learning", "自动学习", true, None::<&str>)
         .map_err(|e| e.to_string())?;
+    let sep1 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
     let about_item =
-        MenuItem::with_id(app, "about", "关于", true, None::<&str>).map_err(|e| e.to_string())?;
+        MenuItem::with_id(app, "about", "关于 ByeType", true, None::<&str>).map_err(|e| e.to_string())?;
+    let sep2 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
     let quit_item =
-        MenuItem::with_id(app, "quit", "退出", true, None::<&str>).map_err(|e| e.to_string())?;
+        MenuItem::with_id(app, "quit", "退出 ByeType", true, Some("CmdOrControl+Q")).map_err(|e| e.to_string())?;
 
     let menu = Menu::with_items(
         app,
@@ -38,7 +40,9 @@ pub fn create(app: &AppHandle) -> Result<(), String> {
             &settings_item,
             &history_item,
             &learning_item,
+            &sep1,
             &about_item,
+            &sep2,
             &quit_item,
         ],
     )
@@ -48,10 +52,17 @@ pub fn create(app: &AppHandle) -> Result<(), String> {
     let icon = tauri::image::Image::from_bytes(icon_bytes)
         .map_err(|e| format!("Failed to load tray icon: {}", e))?;
 
-    TrayIconBuilder::with_id("main-tray")
+    let mut builder = TrayIconBuilder::with_id("main-tray")
         .icon(icon)
         .tooltip("ByeType")
-        .menu(&menu)
+        .menu(&menu);
+
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.icon_as_template(true);
+    }
+
+    builder
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "settings" => {
                 show_settings(app);

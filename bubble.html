@@ -111,12 +111,24 @@
     .is-pill .label { display: inline-block; }
     .cancel-btn {
       margin-left: auto;
-      color: rgba(255, 255, 255, .72);
-      font-size: 12px; font-weight: 600; line-height: 1;
-      cursor: pointer; padding: 0 2px;
-      transition: color 0.15s;
+      width: 22px;
+      height: 22px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.14);
+      color: rgba(255, 255, 255, 0.92);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.15s, color 0.15s;
     }
-    .cancel-btn:hover { color: #fff; }
+    .cancel-btn:hover { background: rgba(0, 0, 0, 0.28); color: #fff; }
+    .cancel-btn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
     .is-pill .cancel-btn { display: inline-flex; }
 
     /* 完成与失败：图标描边一次性画完，之后静止 */
@@ -152,6 +164,30 @@
       100% { opacity: 0.14; }
     }
     @keyframes draw { to { stroke-dashoffset: 0; } }
+
+    /* 系统开启「提高对比度」时加深气泡底色以确保 >= 4.5:1 */
+    @media (prefers-contrast: more) {
+      .shape { --c: #c94d0c; }
+      .s-optimizing { --c: #0a66d1; }
+      .s-retrying   { --c: #7c3aed; }
+      .s-completed  { --c: #1e873b; }
+      .s-failed     { --c: #c92a2a; }
+      .cancel-btn   { background: rgba(0, 0, 0, 0.28); color: #fff; }
+    }
+
+    /* 系统开启「减弱动态效果」时关闭脉冲与弹入动画 */
+    @media (prefers-reduced-motion: reduce) {
+      .shape,
+      .bars i,
+      .spin i,
+      .s-completed .ok path {
+        animation: none !important;
+        transition: none !important;
+      }
+      .s-completed .ok path {
+        stroke-dashoffset: 0;
+      }
+    }
   </style>
 </head>
 <body>

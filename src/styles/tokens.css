@@ -1,0 +1,163 @@
+/* === ByeType Unified Design Tokens (Light / Dark / High Contrast / Reduced Motion) === */
+
+:root,
+[data-theme="light"] {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f2f2f7;
+  --bg-sidebar: #f2f2f7;
+  --bg-tertiary: #ececf1;
+  --bg-hover: rgba(0, 0, 0, 0.05);
+  --group-bg: #f7f7f9;
+  --border-color: rgba(0, 0, 0, 0.1);
+  --border-color-light: rgba(0, 0, 0, 0.06);
+  --border: rgba(0, 0, 0, 0.1);
+  --border-secondary: #c8c8cf;
+
+  /* 全部正文与辅助字对比度均 >= 4.5:1 */
+  --text-primary: #1d1d1f;
+  --text-secondary: #59595e;
+  --text-tertiary: #636366;
+  --text-disabled: #76767c;
+
+  --accent: #0066cc;
+  --accent-text: #0055b3;
+  --accent-solid: #0066cc;
+  --accent-hover: #0055b3;
+  --accent-active: #004799;
+  --accent-bg: #dbe9fb;
+  --accent-focus: rgba(0, 102, 204, 0.28);
+
+  --input-bg: #ffffff;
+  --input-border: #c8c8cf;
+  --input-disabled-bg: #f2f2f7;
+
+  --toggle-off: #d1d1d6;
+  --toggle-on: #28a745;
+
+  --shortcut-highlight: #fff3cd;
+  --success-color: #1d7f37;
+  --success-bg: #eaf6ee;
+  --danger-color: #c92a2a;
+  --danger-bg: rgba(201, 42, 42, 0.08);
+  --warning-color: #9a5800;
+
+  --cap-audio-bg: #eceeff;
+  --cap-audio-fg: #3b42b8;
+  --cap-vision-bg: #fef4d6;
+  --cap-vision-fg: #855800;
+  --cap-text-bg: #e6f6ec;
+  --cap-text-fg: #146c35;
+
+  --overlay-bg: rgba(247, 247, 249, 0.9);
+  --progress-track: #dce9f8;
+  --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="dark"] {
+  --bg-primary: #1e1e20;
+  --bg-secondary: #26262a;
+  --bg-sidebar: #26262a;
+  --bg-tertiary: #34343a;
+  --bg-hover: rgba(255, 255, 255, 0.07);
+  --group-bg: #28282c;
+  --border-color: rgba(255, 255, 255, 0.12);
+  --border-color-light: rgba(255, 255, 255, 0.07);
+  --border: rgba(255, 255, 255, 0.12);
+  --border-secondary: #48484f;
+
+  /* 全部正文与辅助字对比度均 >= 4.5:1 */
+  --text-primary: #f5f5f7;
+  --text-secondary: #a8a8b0;
+  --text-tertiary: #95959e;
+  --text-disabled: #76767f;
+
+  --accent: #4da3ff;
+  --accent-text: #6cb4ff;
+  --accent-solid: #0a66d1;
+  --accent-hover: #217ce6;
+  --accent-active: #0854ad;
+  --accent-bg: rgba(77, 163, 255, 0.22);
+  --accent-focus: rgba(77, 163, 255, 0.35);
+
+  --input-bg: #2e2e33;
+  --input-border: #48484f;
+  --input-disabled-bg: #1e1e20;
+
+  --toggle-off: #48484e;
+  --toggle-on: #30c457;
+
+  --shortcut-highlight: #3a3520;
+  --success-color: #34d068;
+  --success-bg: rgba(52, 208, 104, 0.16);
+  --danger-color: #ff6961;
+  --danger-bg: rgba(255, 105, 97, 0.14);
+  --warning-color: #ffb340;
+
+  --cap-audio-bg: rgba(129, 140, 248, 0.2);
+  --cap-audio-fg: #b4bcff;
+  --cap-vision-bg: rgba(251, 191, 36, 0.18);
+  --cap-vision-fg: #f8d36f;
+  --cap-text-bg: rgba(52, 208, 104, 0.18);
+  --cap-text-fg: #6ee79c;
+
+  --overlay-bg: rgba(30, 30, 32, 0.9);
+  --progress-track: #2d4561;
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+/* macOS 原生侧栏毛玻璃透底（仅在支持原生 vibrancy 时启用透明侧栏） */
+html.macos-vibrancy[data-theme="light"] {
+  --bg-sidebar: rgba(242, 242, 247, 0.72);
+}
+
+html.macos-vibrancy[data-theme="dark"] {
+  --bg-sidebar: rgba(38, 38, 42, 0.72);
+}
+
+/* 全局键盘焦点外环（支持 macOS 全键盘控制） */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-focus);
+}
+
+/* 系统「提高对比度」适配 */
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme="light"] {
+    --bg-sidebar: #f2f2f7;
+    --border-color: rgba(0, 0, 0, 0.35);
+    --border-color-light: rgba(0, 0, 0, 0.22);
+    --input-border: #6e6e73;
+    --text-secondary: #3a3a3c;
+    --text-tertiary: #48484a;
+  }
+
+  [data-theme="dark"] {
+    --bg-sidebar: #26262a;
+    --border-color: rgba(255, 255, 255, 0.38);
+    --border-color-light: rgba(255, 255, 255, 0.22);
+    --input-border: #8e8e93;
+    --text-secondary: #d1d1d6;
+    --text-tertiary: #c7c7cc;
+  }
+}
+
+/* 系统「减弱动态效果」适配 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

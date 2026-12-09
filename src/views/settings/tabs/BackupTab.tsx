@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react'
+import { ask } from '@tauri-apps/plugin-dialog'
 import { SettingGroup } from '../components/SettingGroup'
 import { SettingRow } from '../components/SettingRow'
 import type { AppConfig, BackupEntry } from '../../../core/types'
@@ -77,7 +78,13 @@ export function BackupTab({ config, onSave }: Props) {
   }, [refreshBackups])
 
   const handleRestoreFromS3 = useCallback(async (key: string) => {
-    if (!confirm(`确认从 ${key} 恢复？当前配置将被覆盖，恢复后需要重启应用。`)) return
+    const confirmed = await ask(`确认从 ${key} 恢复？当前配置将被覆盖，恢复后需要重启应用。`, {
+      title: '恢复云端备份',
+      kind: 'warning',
+      okLabel: '恢复',
+      cancelLabel: '取消',
+    })
+    if (!confirmed) return
     setS3Restoring(true)
     try {
       await restoreFromS3(key)
@@ -103,7 +110,13 @@ export function BackupTab({ config, onSave }: Props) {
   }, [])
 
   const handleRestoreFromLocal = useCallback(async () => {
-    if (!confirm('确认从本地文件恢复？当前配置将被覆盖，恢复后需要重启应用。')) return
+    const confirmed = await ask('确认从本地文件恢复？当前配置将被覆盖，恢复后需要重启应用。', {
+      title: '恢复本地备份',
+      kind: 'warning',
+      okLabel: '恢复',
+      cancelLabel: '取消',
+    })
+    if (!confirmed) return
     setLocalRestoring(true)
     try {
       await restoreFromLocal()
@@ -130,15 +143,13 @@ export function BackupTab({ config, onSave }: Props) {
 
   return (
     <div>
-      <h2 className="content-title">备份与恢复</h2>
-
       {message && (
         <div className="update-collapsed" style={{
-          background: message.type === 'success' ? 'rgba(48, 209, 88, 0.1)' : 'rgba(255, 69, 58, 0.1)',
-          marginBottom: 20,
+          background: message.type === 'success' ? 'var(--success-bg)' : 'var(--danger-bg)',
+          marginBottom: 16,
         }}>
           <span className="update-collapsed-text" style={{
-            color: message.type === 'success' ? 'var(--success-color)' : '#ff453a',
+            color: message.type === 'success' ? 'var(--success-color)' : 'var(--danger-color)',
           }}>
             {message.text}
           </span>
@@ -213,7 +224,7 @@ export function BackupTab({ config, onSave }: Props) {
             </button>
             {testResult && (
               <span className="model-test-result" style={{
-                color: testResult.ok ? 'var(--success-color)' : '#ff453a',
+                color: testResult.ok ? 'var(--success-color)' : 'var(--danger-color)',
               }}>
                 {testResult.ok ? '✓' : '✗'} {testResult.msg}
               </span>

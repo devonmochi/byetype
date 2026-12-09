@@ -9,6 +9,7 @@
     "core:window:allow-close",
     "core:window:allow-hide",
     "core:window:allow-show",
+    "core:window:allow-set-title",
     "fs:default",
     "fs:allow-read-text-file",
     "fs:allow-write-text-file",

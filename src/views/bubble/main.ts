@@ -17,10 +17,10 @@ type Look = {
 const looks: Record<string, Look> = {
   preparing:    { shape: 'is-round', state: 's-preparing' },
   recording:    { shape: 'is-round', state: 's-recording' },
-  transcribing: { shape: 'is-pill',  state: 's-transcribing', label: 'Thinking...' },
-  extracting:   { shape: 'is-pill',  state: 's-extracting',   label: 'Thinking...' },
-  optimizing:   { shape: 'is-pill',  state: 's-optimizing',   label: 'Thinking...' },
-  retrying:     { shape: 'is-pill',  state: 's-retrying',     label: 'Thinking...' },
+  transcribing: { shape: 'is-pill',  state: 's-transcribing', label: '处理中…' },
+  extracting:   { shape: 'is-pill',  state: 's-extracting',   label: '识别中…' },
+  optimizing:   { shape: 'is-pill',  state: 's-optimizing',   label: '优化中…' },
+  retrying:     { shape: 'is-pill',  state: 's-retrying',     label: '重试中…' },
   completed:    { shape: 'is-round', state: 's-completed' },
   failed:       { shape: 'is-round', state: 's-failed' },
 }
@@ -51,18 +51,21 @@ function render(status: string) {
   el.innerHTML =
     `<span class="bars"><i></i><i></i><i></i><i></i><i></i></span>` +
     `<span class="spin">${'<i></i>'.repeat(12)}</span>` +
-    `<span class="label"></span><span class="cancel-btn">✕</span>` +
+    `<span class="label"></span><button type="button" class="cancel-btn" aria-label="取消任务">✕</button>` +
     `<svg class="ok" viewBox="0 0 18 18"><path d="M4 10.5l4 4 6-8"/></svg>` +
     `<svg class="no" viewBox="0 0 18 18"><path d="M5 5l8 8M13 5l-8 8"/></svg>`
   el.querySelectorAll<HTMLElement>('.spin i').forEach((spoke, i) => {
     spoke.style.setProperty('--i', String(i))
   })
   applyLook(el, look)
-  el.querySelector('.cancel-btn')!.addEventListener('mousedown', (e) => {
+  const cancelBtn = el.querySelector('.cancel-btn')!
+  const triggerCancel = (e: Event) => {
     e.preventDefault()
     e.stopPropagation()
     invoke('cancel_task', { taskId: currentTaskId }).catch((err) => console.error('cancel_task failed:', err))
-  })
+  }
+  cancelBtn.addEventListener('mousedown', triggerCancel)
+  cancelBtn.addEventListener('click', triggerCancel)
   bubble.appendChild(el)
 }
 

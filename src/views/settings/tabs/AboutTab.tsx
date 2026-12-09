@@ -53,8 +53,6 @@ export function AboutTab({ updateState, onUpdateState, appVersion }: Props) {
 
   return (
     <div>
-      <h2 className="content-title">关于</h2>
-
       <div className="about-header">
         <div className="about-app-icon">
           <svg width="36" height="38" viewBox="0 0 92 94">

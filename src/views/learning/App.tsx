@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { subscribeWindowTheme } from '../../lib/theme'
 
 interface LearningDraft {
   original: string
@@ -25,6 +26,8 @@ export default function App() {
   const [busy, setBusy] = useState<BusyAction>(null)
   const [saved, setSaved] = useState(false)
   const [generatedOnce, setGeneratedOnce] = useState(false)
+
+  useEffect(() => subscribeWindowTheme(), [])
 
   const loadDraft = (draft: LearningDraft) => {
     setOriginal(draft.original)
@@ -136,9 +139,9 @@ export default function App() {
         />
         {busy === 'regenerate' && (
           <div className="generating-layer" role="status">
-            <strong className="generating-title">Learning…</strong>
+            <strong className="generating-title">正在学习…</strong>
             <div className="generating-bar" />
-            <span>AI正在分析并生成学习内容…</span>
+            <span>正在分析并生成学习内容…</span>
           </div>
         )}
       </section>

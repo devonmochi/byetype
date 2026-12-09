@@ -90,35 +90,38 @@ export function VoiceLearningSection({ config, onSave }: Props) {
             <Toggle
               checked={config.voiceLearning.thinking.enabled}
               onChange={enabled => updateThinking({ enabled })}
+              label="启用思考"
             />
           </SettingRow>
         )}
         {isGemini && config.voiceLearning.thinking.enabled && (
-          <SettingRow label="Thinking Level" description="思考深度级别">
+          <SettingRow label="思考深度" description="深度越高语义越稳，耗时略增">
             <select
               className="select"
               value={supportsMinimal || config.voiceLearning.thinking.level !== 'MINIMAL' ? config.voiceLearning.thinking.level : 'LOW'}
               onChange={event => updateThinking({ level: event.target.value as AppConfig['voiceLearning']['thinking']['level'] })}
               style={{ width: 120 }}
+              aria-label="思考深度"
             >
-              {supportsMinimal && <option value="MINIMAL">MINIMAL</option>}
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
+              {supportsMinimal && <option value="MINIMAL">极简</option>}
+              <option value="LOW">低</option>
+              <option value="MEDIUM">中</option>
+              <option value="HIGH">高</option>
             </select>
           </SettingRow>
         )}
         {isDeepSeek && config.voiceLearning.thinking.enabled && (
-          <SettingRow label="Reasoning Effort" description="DeepSeek思考强度，low更快，max更深">
+          <SettingRow label="思考强度" description="低更快，最高更深入">
             <select
               className="select"
               value={config.voiceLearning.deepseekReasoningEffort ?? 'high'}
               onChange={event => updateDeepSeekEffort(event.target.value as 'low' | 'high' | 'max')}
               style={{ width: 120 }}
+              aria-label="思考强度"
             >
-              <option value="low">low</option>
-              <option value="high">high</option>
-              <option value="max">max</option>
+              <option value="low">低</option>
+              <option value="high">高</option>
+              <option value="max">最高</option>
             </select>
           </SettingRow>
         )}

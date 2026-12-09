@@ -1,12 +1,25 @@
-body {
+@import '../../styles/tokens.css';
+
+html,
+body,
+#root {
+  height: 100%;
   margin: 0;
   padding: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Segoe UI", sans-serif;
   background: var(--bg-primary);
   color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+html.macos-vibrancy,
+html.macos-vibrancy body {
+  background: transparent;
 }
 
 * {
   box-sizing: border-box;
 }
-

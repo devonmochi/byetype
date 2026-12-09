@@ -485,8 +485,7 @@ export function UsageTab() {
     if (!tokenView.hasAny) {
       return (
         <div>
-          <h2 className="content-title">用量统计</h2>
-          {viewSeg}
+              {viewSeg}
           {rangeTabs}
           <div className="usage-empty">当前时间范围内暂无用量记录</div>
         </div>
@@ -499,8 +498,7 @@ export function UsageTab() {
 
     return (
       <div onMouseLeave={() => setTip(null)}>
-        <h2 className="content-title">用量统计</h2>
-        {viewSeg}
+          {viewSeg}
 
         <div className="usage-toolbar">
           {rangeTabs}
@@ -683,8 +681,7 @@ export function UsageTab() {
   if (!timingView.hasAny) {
     return (
       <div>
-        <h2 className="content-title">用量统计</h2>
-        {viewSeg}
+          {viewSeg}
         {rangeTabs}
         <div className="usage-empty">当前时间范围内暂无耗时记录</div>
       </div>
@@ -699,7 +696,6 @@ export function UsageTab() {
 
   return (
     <div onMouseLeave={() => setTip(null)}>
-      <h2 className="content-title">用量统计</h2>
       {viewSeg}
 
       <div className="usage-toolbar">

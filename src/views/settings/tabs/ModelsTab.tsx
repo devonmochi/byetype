@@ -131,11 +131,9 @@ export function ModelsTab({ config, onSave }: Props) {
   return (
     <div>
       <div className="models-header">
-        <h2 className="content-title" style={{ margin: 0 }}>模型管理</h2>
-        <button className="test-all-btn" onClick={testAll}>测试全部连通性</button>
+        <div className="models-section-title" style={{ margin: 0, padding: 0, position: 'static', background: 'none' }}>预置模型</div>
+        <button type="button" className="test-all-btn" onClick={testAll}>测试全部连通性</button>
       </div>
-
-      <div className="models-section-title">预置模型</div>
       {Object.entries(builtinByProvider).map(([provider, group]) => {
         const keyValue = group.keyField === 'gemini' ? geminiKey
           : group.keyField === 'dashscope' ? config.models.builtinApiKeys.dashscope
@@ -152,7 +150,7 @@ export function ModelsTab({ config, onSave }: Props) {
               <div className="api-key-wrapper">
                 <input className="input" type={visibleKeys[group.keyField] ? 'text' : 'password'} value={keyValue} onChange={e => updateBuiltinKey(group.keyField, e.target.value)} placeholder={group.placeholder} />
                 {keyValue && (
-                  <button className="api-key-toggle" onClick={() => toggleKeyVisibility(group.keyField)} title={visibleKeys[group.keyField] ? '隐藏密钥' : '显示密钥'}>
+                  <button type="button" className="api-key-toggle" onClick={() => toggleKeyVisibility(group.keyField)} title={visibleKeys[group.keyField] ? '隐藏密钥' : '显示密钥'} aria-label={visibleKeys[group.keyField] ? '隐藏密钥' : '显示密钥'}>
                     <EyeIcon visible={visibleKeys[group.keyField]} />
                   </button>
                 )}
@@ -264,7 +262,7 @@ export function ModelsTab({ config, onSave }: Props) {
                   spellCheck={false}
                   style={{ width: '100%', resize: 'vertical', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
                 />
-                {chatTemplateKwargsError && <div style={{ color: '#ff453a', fontSize: 11, marginTop: 4 }}>{chatTemplateKwargsError}</div>}
+                {chatTemplateKwargsError && <div style={{ color: 'var(--danger-color)', fontSize: 11, marginTop: 4 }}>{chatTemplateKwargsError}</div>}
               </div>
             </div>
           )}
@@ -273,7 +271,7 @@ export function ModelsTab({ config, onSave }: Props) {
             <div className="api-key-wrapper" style={{ maxWidth: 400 }}>
               <input className="input" type={visibleKeys['custom-form'] ? 'text' : 'password'} value={form.apiKey} onChange={e => setForm(f => ({ ...f, apiKey: e.target.value }))} />
               {form.apiKey && (
-                <button className="api-key-toggle" onClick={() => toggleKeyVisibility('custom-form')} title={visibleKeys['custom-form'] ? '隐藏密钥' : '显示密钥'}>
+                <button type="button" className="api-key-toggle" onClick={() => toggleKeyVisibility('custom-form')} title={visibleKeys['custom-form'] ? '隐藏密钥' : '显示密钥'} aria-label={visibleKeys['custom-form'] ? '隐藏密钥' : '显示密钥'}>
                   <EyeIcon visible={visibleKeys['custom-form']} />
                 </button>
               )}

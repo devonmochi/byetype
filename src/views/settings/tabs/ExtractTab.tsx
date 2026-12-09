@@ -2,6 +2,7 @@ import type { AppConfig } from '../../../core/types'
 import { getVisionModels } from '../../../core/models'
 import { SettingGroup } from '../components/SettingGroup'
 import { SettingRow } from '../components/SettingRow'
+import { TemplatePromptsPanel } from '../components/TemplatePromptsPanel'
 
 interface Props {
   config: AppConfig
@@ -20,16 +21,15 @@ export function ExtractTab({ config, onSave }: Props) {
   }
 
   return (
-    <div>
-      <h2 className="content-title">图像识别设置</h2>
-
-      <SettingGroup title="模型">
-        <SettingRow label="图像识别模型">
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      <SettingGroup title="识别模型">
+        <SettingRow label="图像识别模型" description="用于截屏文字提取、表格还原与图片翻译">
           <select
             className="select"
             value={extract.modelId || ''}
             onChange={e => updateExtract({ modelId: e.target.value || undefined })}
             style={{ width: 260 }}
+            aria-label="图像识别模型"
           >
             <optgroup label="预置模型">
               {builtinVision.map(m => <option key={m.id} value={m.id}>{m.provider} - {m.model}</option>)}
@@ -42,6 +42,9 @@ export function ExtractTab({ config, onSave }: Props) {
           </select>
         </SettingRow>
       </SettingGroup>
+
+      <div className="setting-group-title">输出风格模板</div>
+      <TemplatePromptsPanel kind="image" config={config} onSave={onSave} />
     </div>
   )
 }

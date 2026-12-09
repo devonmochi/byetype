@@ -14,11 +14,13 @@
     "windows": [
       {
         "label": "settings",
-        "title": "ByeType Settings",
+        "title": "通用设置",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
         "width": 900,
         "height": 680,
-        "minWidth": 600,
-        "minHeight": 450,
+        "minWidth": 640,
+        "minHeight": 480,
         "resizable": true,
         "visible": false
       },

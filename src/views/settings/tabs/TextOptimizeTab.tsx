@@ -10,7 +10,6 @@ interface Props {
   onSave: (config: AppConfig) => void
 }
 
-/** 文本优化：处理模型、思考设置和各输出风格的规则提示词都放在这一页 */
 export function TextOptimizeTab({ config, onSave }: Props) {
   const { voiceTemplates } = config
   const textModels = getTextModels(config)
@@ -18,7 +17,6 @@ export function TextOptimizeTab({ config, onSave }: Props) {
   const isOpenRouter = (m: ReturnType<typeof findModel>) =>
     m?.protocol === 'openai-compat' && (m?.baseUrl?.includes('openrouter.ai') ?? false)
   const isVoiceTemplatesGemini = voiceTemplatesModel?.protocol === 'gemini' || isOpenRouter(voiceTemplatesModel)
-  // Gemini 3.7 系列不支持 MINIMAL 思考档位，隐藏该选项并按 LOW 显示
   const voiceTemplatesSupportsMinimal = supportsMinimalThinking(voiceTemplatesModel?.model)
   const isVoiceTemplatesDeepSeek =
     voiceTemplatesModel?.protocol === 'openai-compat' &&
@@ -37,15 +35,14 @@ export function TextOptimizeTab({ config, onSave }: Props) {
 
   return (
     <div>
-      <h2 className="content-title">文本优化</h2>
-
-      <SettingGroup title="模型">
+      <SettingGroup title="优化模型">
         <SettingRow label="处理模型" description="按输出风格处理识别文本的模型">
           <select
             className="select"
             value={voiceTemplates.modelId}
             onChange={e => updateVoiceTemplates({ modelId: e.target.value })}
             style={{ width: 260 }}
+            aria-label="处理模型"
           >
             <optgroup label="预置模型">
               {builtinText.map(m => <option key={m.id} value={m.id}>{m.provider} - {m.model}</option>)}
@@ -63,20 +60,22 @@ export function TextOptimizeTab({ config, onSave }: Props) {
               <Toggle
                 checked={voiceTemplates.thinking.enabled}
                 onChange={checked => updateVoiceTemplatesThinking({ enabled: checked })}
+                label="启用思考"
               />
             </SettingRow>
             {voiceTemplates.thinking.enabled && (
-              <SettingRow label="Thinking Level" description="思考深度级别">
+              <SettingRow label="思考深度" description="深度越高语义越稳，耗时略增">
                 <select
                   className="select"
                   value={voiceTemplatesSupportsMinimal || voiceTemplates.thinking.level !== 'MINIMAL' ? voiceTemplates.thinking.level : 'LOW'}
                   onChange={e => updateVoiceTemplatesThinking({ level: e.target.value as ThinkingConfig['level'] })}
                   style={{ width: 120 }}
+                  aria-label="思考深度"
                 >
-                  {voiceTemplatesSupportsMinimal && <option value="MINIMAL">MINIMAL</option>}
-                  <option value="LOW">LOW</option>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="HIGH">HIGH</option>
+                  {voiceTemplatesSupportsMinimal && <option value="MINIMAL">极简</option>}
+                  <option value="LOW">低</option>
+                  <option value="MEDIUM">中</option>
+                  <option value="HIGH">高</option>
                 </select>
               </SettingRow>
             )}
@@ -84,23 +83,25 @@ export function TextOptimizeTab({ config, onSave }: Props) {
         )}
         {isVoiceTemplatesDeepSeek && (
           <>
-            <SettingRow label="启用思考" description="DeepSeek V4.1 Flash 默认开启思考,关闭可显著提速">
+            <SettingRow label="启用思考" description="DeepSeek默认开启思考，关闭可显著提速">
               <Toggle
                 checked={voiceTemplates.thinking.enabled}
                 onChange={checked => updateVoiceTemplatesThinking({ enabled: checked })}
+                label="启用思考"
               />
             </SettingRow>
             {voiceTemplates.thinking.enabled && (
-              <SettingRow label="Reasoning Effort" description="DeepSeek思考强度，low更快，max更深">
+              <SettingRow label="思考强度" description="低更快，最高更深入">
                 <select
                   className="select"
                   value={voiceTemplates.deepseekReasoningEffort ?? 'high'}
                   onChange={e => updateVoiceTemplates({ deepseekReasoningEffort: e.target.value as 'low' | 'high' | 'max' })}
                   style={{ width: 120 }}
+                  aria-label="思考强度"
                 >
-                  <option value="low">low</option>
-                  <option value="high">high</option>
-                  <option value="max">max</option>
+                  <option value="low">低</option>
+                  <option value="high">高</option>
+                  <option value="max">最高</option>
                 </select>
               </SettingRow>
             )}
@@ -108,7 +109,7 @@ export function TextOptimizeTab({ config, onSave }: Props) {
         )}
       </SettingGroup>
 
-      <div className="setting-group-title">规则</div>
+      <div className="setting-group-title">输出风格模板</div>
       <TemplatePromptsPanel kind="voice" config={config} onSave={onSave} />
     </div>
   )

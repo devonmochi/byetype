@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AppConfig, AudioDevice, LocalApiStatus, ThemeMode } from '../../../core/types'
+import type { AppConfig, AudioDevice, ThemeMode } from '../../../core/types'
 import {
   getLaunchAtLogin,
-  getLocalApiStatus,
-  onEvent,
   setLaunchAtLogin,
   listInputDevices,
 } from '../../../lib/tauri-api'
@@ -11,22 +9,21 @@ import { SettingGroup } from '../components/SettingGroup'
 import { SettingRow } from '../components/SettingRow'
 import { Toggle } from '../components/Toggle'
 
-/** 语音入口固定名称，不再允许自定义 */
 const VOICE_PLAIN_LABEL = '语音输入'
-const VOICE_LABEL_1 = '语音输入 1'
-const VOICE_LABEL_2 = '语音输入 2'
-/** 图像入口固定名称 */
+const VOICE_LABEL_1 = '语音输入1'
+const VOICE_LABEL_2 = '语音输入2'
 const IMAGE_LABEL_1 = '图片识别1'
 const IMAGE_LABEL_2 = '图片识别2'
 
 const IS_MACOS = navigator.platform.toUpperCase().includes('MAC')
 
 function formatShortcutDisplay(combo: string): string {
-  if (!IS_MACOS) return combo === 'AltRight' ? '右 Alt' : combo
+  if (!IS_MACOS) return combo === 'AltRight' ? '右Alt' : combo
   return combo
     .replace(/Command/g, '\u2318')
     .replace(/Shift/g, '\u21E7')
     .replace(/Alt/g, '\u2325')
+    .replace(/\+/g, ' ')
 }
 
 interface ShortcutInputProps {
@@ -50,7 +47,7 @@ function ShortcutInput({ label, value, recording, onRecordingChange, onKeyDown, 
       readOnly
       placeholder="未设置"
       aria-label={`修改${label}快捷键`}
-      style={{ width: 120, textAlign: 'center', cursor: 'pointer' }}
+      style={{ width: 112, textAlign: 'center', cursor: 'pointer' }}
     />
   )
 }
@@ -59,19 +56,19 @@ interface TemplateSelectProps {
   value: string
   templates: { id: string; name: string }[]
   onChange: (templateId: string) => void
-  /** 允许选择「无」：空值表示该入口只识别、不跑第二阶段优化 */
   allowNone?: boolean
 }
 
 function TemplateSelect({ value, templates, onChange, allowNone = false }: TemplateSelectProps) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <span style={{ fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>输出风格</span>
       <select
         className="select"
         value={value}
         onChange={e => onChange(e.target.value)}
         style={{ minWidth: 100 }}
+        aria-label="输出风格"
       >
         {allowNone && <option value="">无</option>}
         {templates.map(t => (
@@ -94,43 +91,17 @@ export function GeneralTab({ config, onSave }: Props) {
   const [recordingExtract2, setRecordingExtract2] = useState(false)
   const [devices, setDevices] = useState<AudioDevice[]>([])
   const [conflictMsg, setConflictMsg] = useState('')
-  const [localApiStatus, setLocalApiStatus] = useState<LocalApiStatus>({
-    running: false,
-    port: null,
-    error: null,
-  })
-  const [curlCopied, setCurlCopied] = useState(false)
 
-  // Load device list
   useEffect(() => {
     listInputDevices()
       .then(setDevices)
       .catch(e => console.error('Failed to list input devices:', e))
   }, [])
 
-  useEffect(() => {
-    let disposed = false
-    let unsubscribe: (() => void) | undefined
-    getLocalApiStatus()
-      .then(status => { if (!disposed) setLocalApiStatus(status) })
-      .catch(error => console.error('Failed to get local API status:', error))
-    onEvent<LocalApiStatus>('local-api-status', status => {
-      if (!disposed) setLocalApiStatus(status)
-    }).then(fn => {
-      if (disposed) fn()
-      else unsubscribe = fn
-    })
-    return () => {
-      disposed = true
-      unsubscribe?.()
-    }
-  }, [])
-
   const refreshDevices = async () => {
     try {
       const deviceList = await listInputDevices()
       setDevices(deviceList)
-      // If current device is gone, switch to system-default
       const currentMic = config.general.microphone
       if (currentMic !== 'system-default' && !deviceList.some(d => d.name === currentMic)) {
         update({ microphone: 'system-default' })
@@ -152,17 +123,9 @@ export function GeneralTab({ config, onSave }: Props) {
     onSave({ ...config, general: { ...config.general, ...changes } })
   }
 
-  const updateAdvanced = (changes: Partial<AppConfig['advanced']>) => {
-    onSave({ ...config, advanced: { ...config.advanced, ...changes } })
-  }
-
-  const curlCommand = `curl -fsS -X POST --data-binary @recording.m4a -H 'Content-Type: audio/mp4' 'http://127.0.0.1:${config.localApi.port}/transcribe'`
-
   const strengtheningEnabled = config.general.textStrengtheningEnabled !== false
   const voiceTemplates = config.voiceTemplates.templates ?? []
 
-  // 文本优化关闭时第二个语音快捷键不注册，也不该再挡住其他快捷键，
-  // 与 Rust 侧 register 的冲突检测保持一致。
   const secondVoiceConflict = (): { key: string; label: string }[] =>
     strengtheningEnabled && config.general.shortcut2
       ? [{ key: config.general.shortcut2, label: VOICE_LABEL_2 }]
@@ -179,7 +142,7 @@ export function GeneralTab({ config, onSave }: Props) {
     const commit = (combo: string, input: HTMLInputElement) => {
       const conflict = combo && others.find(o => o.key === combo)
       if (conflict) {
-        setConflictMsg(`\u4E0E${conflict.label}\u51B2\u7A81`)
+        setConflictMsg(`与${conflict.label}冲突`)
         setTimeout(() => setConflictMsg(''), 3000)
         setRec(false)
         input.blur()
@@ -276,33 +239,39 @@ export function GeneralTab({ config, onSave }: Props) {
     ],
   )
 
-  // 开关只切换 enabled，不改任何模板选择与快捷键。
-  // 语音输入 1/2 都可选「无」，空模板是用户的有效选择，打开开关时原样保留，
-  // 否则用户选过的「无」会被强行覆盖回默认模板。
   const setStrengthening = (enabled: boolean) => {
     update({ textStrengtheningEnabled: enabled })
   }
 
-  const themes: { value: ThemeMode; label: string; style: React.CSSProperties }[] = [
-    { value: 'light', label: '浅色', style: { background: '#ffffff', border: '1px solid #d2d2d7' } },
-    { value: 'dark', label: '深色', style: { background: '#1c1c1e' } },
-    { value: 'system', label: '自动', style: { background: 'linear-gradient(to right, #ffffff 50%, #1c1c1e 50%)' } },
+  const themes: { value: ThemeMode; label: string; cls: string }[] = [
+    { value: 'light', label: '浅色', cls: 'appearance-mini-light' },
+    { value: 'dark', label: '深色', cls: 'appearance-mini-dark' },
+    { value: 'system', label: '自动', cls: 'appearance-mini-auto' },
   ]
 
   return (
     <div>
-      <h2 className="content-title">通用设置</h2>
-
       <SettingGroup title="外观">
-        <div style={{ padding: '12px 16px' }}>
-          <div className="appearance-options">
+        <div className="appearance-row">
+          <div className="setting-row-main">
+            <div className="setting-row-label">界面外观</div>
+            <div className="setting-row-description">同步应用于设置、预览与自动学习窗口</div>
+          </div>
+          <div className="appearance-options" role="radiogroup" aria-label="界面外观">
             {themes.map(t => (
               <button
                 key={t.value}
+                type="button"
+                role="radio"
+                aria-checked={config.general.theme === t.value}
                 className={`appearance-option${config.general.theme === t.value ? ' active' : ''}`}
                 onClick={() => update({ theme: t.value })}
               >
-                <div className="appearance-preview" style={t.style} />
+                <div className={`appearance-preview ${t.cls}`}>
+                  <div className="appearance-dots"><i /><i /><i /></div>
+                  <div className="appearance-bar accent" />
+                  <div className="appearance-bar" />
+                </div>
                 <div className="appearance-label">{t.label}</div>
               </button>
             ))}
@@ -324,14 +293,14 @@ export function GeneralTab({ config, onSave }: Props) {
           </SettingRow>
         )}
         <SettingRow
-          label={
-            <span className="mode-label">
-              文本优化
-              <span className="strengthening-formula">（识别文本＋规则＝最终文本）</span>
-            </span>
-          }
+          label="文本优化"
+          description="识别文本按规则整理为最终文本"
         >
-          <Toggle checked={strengtheningEnabled} onChange={setStrengthening} />
+          <Toggle
+            checked={strengtheningEnabled}
+            onChange={setStrengthening}
+            label="文本优化"
+          />
         </SettingRow>
         {strengtheningEnabled && (
           <div className="strengthened-voice-inputs">
@@ -373,19 +342,21 @@ export function GeneralTab({ config, onSave }: Props) {
             </SettingRow>
           </div>
         )}
-        <SettingRow label="按住说话模式" description="开启后按住快捷键期间录音，松开立即识别">
+        <SettingRow label="按住说话模式" description="按住快捷键期间录音，松开立即识别">
           <Toggle
             checked={!!config.general.pttMode}
             onChange={checked => update({ pttMode: checked })}
+            label="按住说话模式"
           />
         </SettingRow>
         <SettingRow
           label="覆盖剪贴板"
-          description="开启后识别结果会写入剪贴板，覆盖你之前复制的内容；关闭后识别完成会自动还原原剪贴板"
+          description="开启后识别结果写入剪贴板；关闭后识别完成自动还原原剪贴板"
         >
           <Toggle
             checked={config.general.overwriteClipboard !== false}
             onChange={checked => update({ overwriteClipboard: checked })}
+            label="覆盖剪贴板"
           />
         </SettingRow>
       </SettingGroup>
@@ -428,12 +399,39 @@ export function GeneralTab({ config, onSave }: Props) {
       </SettingGroup>
 
       {conflictMsg && (
-        <div style={{ color: '#ff3b30', fontSize: 12, padding: '4px 16px' }}>
+        <div role="alert" style={{ color: 'var(--danger-color)', fontSize: 12, padding: '0 4px 12px', fontWeight: 500 }}>
           {conflictMsg}
         </div>
       )}
 
-      <SettingGroup title="其他">
+      <SettingGroup title="麦克风与常规">
+        <SettingRow label="输入麦克风" description="选择用于语音输入的麦克风设备">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <select
+              className="select"
+              value={config.general.microphone}
+              onChange={e => update({ microphone: e.target.value })}
+              style={{ maxWidth: 200 }}
+              aria-label="输入麦克风"
+            >
+              {devices.map(d => (
+                <option key={d.name} value={d.name}>
+                  {d.name === 'system-default'
+                    ? '系统默认'
+                    : `${d.name}${d.isDefault ? ' (默认)' : ''}`}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="file-picker-btn"
+              onClick={refreshDevices}
+              title="刷新设备列表"
+            >
+              刷新
+            </button>
+          </div>
+        </SettingRow>
         <SettingRow label="最大录音时长" description="超时自动停止并处理，单位为秒">
           <input
             type="number"
@@ -449,7 +447,7 @@ export function GeneralTab({ config, onSave }: Props) {
             style={{ width: 80, textAlign: 'center' }}
           />
         </SettingRow>
-        <SettingRow label="开机自启" description="登录后自动启动 ByeType">
+        <SettingRow label="开机自启" description="登录后自动启动ByeType">
           <Toggle
             checked={config.general.launchAtLogin}
             onChange={async checked => {
@@ -460,177 +458,9 @@ export function GeneralTab({ config, onSave }: Props) {
                 console.error('Failed to set launch at login:', e)
               }
             }}
+            label="开机自启"
           />
         </SettingRow>
-      </SettingGroup>
-
-      <SettingGroup title="麦克风">
-        <SettingRow label="输入设备" description="选择用于语音输入的麦克风">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <select
-              className="select"
-              value={config.general.microphone}
-              onChange={e => update({ microphone: e.target.value })}
-              style={{ maxWidth: 200 }}
-            >
-              {devices.map(d => (
-                <option key={d.name} value={d.name}>
-                  {d.name === 'system-default'
-                    ? '系统默认'
-                    : `${d.name}${d.isDefault ? ' (默认)' : ''}`}
-                </option>
-              ))}
-            </select>
-            <button
-              className="file-picker-btn"
-              onClick={refreshDevices}
-              title="刷新设备列表"
-            >
-              刷新
-            </button>
-          </div>
-        </SettingRow>
-      </SettingGroup>
-
-      <SettingGroup title="网络与性能">
-        <SettingRow
-          label="本机转写接口"
-          description="允许本机程序通过HTTP提交音频，结果以纯文本返回"
-        >
-          <Toggle
-            checked={config.localApi.enabled}
-            onChange={enabled => onSave({ ...config, localApi: { ...config.localApi, enabled } })}
-          />
-        </SettingRow>
-        <SettingRow label="本机接口端口" description="仅监听127.0.0.1，不接受局域网访问">
-          <input
-            className="input"
-            type="number"
-            value={config.localApi.port}
-            min={1024}
-            max={65535}
-            onChange={event => {
-              const port = Number(event.target.value)
-              if (Number.isInteger(port) && port >= 1024 && port <= 65535) {
-                onSave({ ...config, localApi: { ...config.localApi, port } })
-              }
-            }}
-            style={{ width: 100 }}
-          />
-        </SettingRow>
-        <SettingRow label="接口状态">
-          <span style={{
-            color: localApiStatus.error
-              ? '#ff3b30'
-              : localApiStatus.running
-                ? '#34c759'
-                : 'var(--text-secondary)',
-            fontSize: 12,
-            maxWidth: 360,
-            display: 'inline-block',
-            textAlign: 'right',
-          }}>
-            {localApiStatus.error
-              ? localApiStatus.error
-              : localApiStatus.running
-                ? `运行中：127.0.0.1:${localApiStatus.port}`
-                : '未开启'}
-          </span>
-        </SettingRow>
-        <SettingRow label="curl示例" description="文件名和Content-Type按实际音频格式修改">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 440 }}>
-            <code style={{
-              fontSize: 11,
-              color: 'var(--text-secondary)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              maxWidth: 340,
-            }} title={curlCommand}>{curlCommand}</code>
-            <button
-              className="file-picker-btn"
-              onClick={async () => {
-                await navigator.clipboard.writeText(curlCommand)
-                setCurlCopied(true)
-                setTimeout(() => setCurlCopied(false), 1500)
-              }}
-            >
-              {curlCopied ? '已复制' : '复制'}
-            </button>
-          </div>
-        </SettingRow>
-        <SettingRow label="转写超时时间" description="单位：秒">
-          <input
-            className="input"
-            type="number"
-            value={config.advanced.transcribeTimeout}
-            onChange={e => {
-              const v = Number(e.target.value)
-              if (e.target.value === '' || !Number.isFinite(v) || v < 1) return
-              updateAdvanced({ transcribeTimeout: v })
-            }}
-            min={1}
-            style={{ width: 100 }}
-          />
-        </SettingRow>
-        <SettingRow label="文本优化超时时间" description="单位：秒">
-          <input
-            className="input"
-            type="number"
-            value={config.advanced.optimizeTimeout}
-            onChange={e => {
-              const v = Number(e.target.value)
-              if (e.target.value === '' || !Number.isFinite(v) || v < 1) return
-              updateAdvanced({ optimizeTimeout: v })
-            }}
-            min={1}
-            style={{ width: 100 }}
-          />
-        </SettingRow>
-        <SettingRow label="最大重试次数">
-          <input
-            className="input"
-            type="number"
-            value={config.advanced.maxRetries}
-            onChange={e => {
-              const v = Number(e.target.value)
-              if (e.target.value === '' || !Number.isFinite(v) || v < 0) return
-              updateAdvanced({ maxRetries: v })
-            }}
-            min={0}
-            style={{ width: 100 }}
-          />
-        </SettingRow>
-        <SettingRow label="最大并行任务数">
-          <input
-            className="input"
-            type="number"
-            value={config.advanced.maxParallel}
-            onChange={e => {
-              const v = Number(e.target.value)
-              if (e.target.value === '' || !Number.isFinite(v) || v < 1) return
-              updateAdvanced({ maxParallel: v })
-            }}
-            min={1}
-            style={{ width: 100 }}
-          />
-        </SettingRow>
-        <SettingRow label="HTTP 代理" description="用于 Gemini 等需要代理的服务">
-          <Toggle
-            checked={config.advanced.proxyEnabled}
-            onChange={checked => updateAdvanced({ proxyEnabled: checked })}
-          />
-        </SettingRow>
-        {config.advanced.proxyEnabled && (
-          <SettingRow label="代理地址">
-            <input
-              className="input input-wide"
-              value={config.advanced.proxyUrl}
-              onChange={e => updateAdvanced({ proxyUrl: e.target.value })}
-              placeholder="http://127.0.0.1:10809"
-            />
-          </SettingRow>
-        )}
       </SettingGroup>
     </div>
   )

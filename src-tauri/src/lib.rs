@@ -18,7 +18,7 @@ mod timing;
 mod screenshot_win32;
 
 use std::sync::{Arc, Mutex};
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use config::ConfigManager;
 use task::{ScreenshotSender, ScreenshotImageState};
 use audio::recorder::AudioRecorder;
@@ -80,7 +80,57 @@ pub fn run() {
 
             // Keep app as menu bar accessory (no Dock icon)
             #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            {
+                use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
+                let about_item = MenuItem::with_id(app, "app-about", "关于 ByeType", true, None::<&str>)?;
+                let settings_item = MenuItem::with_id(app, "app-settings", "设置…", true, Some("CmdOrControl+,"))?;
+                let app_submenu = Submenu::with_items(
+                    app,
+                    "ByeType",
+                    true,
+                    &[
+                        &about_item,
+                        &PredefinedMenuItem::separator(app)?,
+                        &settings_item,
+                        &PredefinedMenuItem::separator(app)?,
+                        &PredefinedMenuItem::hide(app, Some("隐藏 ByeType"))?,
+                        &PredefinedMenuItem::hide_others(app, Some("隐藏其他"))?,
+                        &PredefinedMenuItem::show_all(app, Some("全部显示"))?,
+                        &PredefinedMenuItem::separator(app)?,
+                        &PredefinedMenuItem::quit(app, Some("退出 ByeType"))?,
+                    ],
+                )?;
+
+                let edit_submenu = Submenu::with_items(
+                    app,
+                    "编辑",
+                    true,
+                    &[
+                        &PredefinedMenuItem::undo(app, Some("撤销"))?,
+                        &PredefinedMenuItem::redo(app, Some("重做"))?,
+                        &PredefinedMenuItem::separator(app)?,
+                        &PredefinedMenuItem::cut(app, Some("剪切"))?,
+                        &PredefinedMenuItem::copy(app, Some("拷贝"))?,
+                        &PredefinedMenuItem::paste(app, Some("粘贴"))?,
+                        &PredefinedMenuItem::select_all(app, Some("全选"))?,
+                    ],
+                )?;
+
+                let window_submenu = Submenu::with_items(
+                    app,
+                    "窗口",
+                    true,
+                    &[
+                        &PredefinedMenuItem::minimize(app, Some("最小化"))?,
+                        &PredefinedMenuItem::close_window(app, Some("关闭窗口"))?,
+                    ],
+                )?;
+
+                let app_menu = Menu::with_items(app, &[&app_submenu, &edit_submenu, &window_submenu])?;
+                app.set_menu(app_menu)?;
+            }
 
             // Initialize ConfigManager (unified to app_data_dir)
             let data_dir = app.path().app_data_dir()
@@ -123,8 +173,18 @@ pub fn run() {
             shortcut::register(&app_handle, recorder.clone())
                 .expect("Failed to register shortcut");
 
-            // Settings window: hidden on startup
+            // Settings window: hidden on startup, apply native macOS sidebar vibrancy
             if let Some(win) = app.get_webview_window("settings") {
+                #[cfg(target_os = "macos")]
+                {
+                    let _ = win.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+                    let _ = window_vibrancy::apply_vibrancy(
+                        &win,
+                        window_vibrancy::NSVisualEffectMaterial::Sidebar,
+                        None,
+                        None,
+                    );
+                }
                 let _ = win.hide();
             }
             if let Some(win) = app.get_webview_window("learning") {
@@ -139,6 +199,21 @@ pub fn run() {
             });
 
             Ok(())
+        })
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "app-settings" => {
+                tray::show_settings(app);
+            }
+            "app-about" => {
+                tray::show_settings(app);
+                let _ = app.emit(
+                    "navigate-to-tab",
+                    crate::updater::NavigatePayload {
+                        tab: "about".to_string(),
+                    },
+                );
+            }
+            _ => {}
         })
         .on_window_event(|window, event| {
             // Intercept settings window close: hide instead of destroy
