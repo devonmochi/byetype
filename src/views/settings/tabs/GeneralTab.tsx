@@ -255,7 +255,6 @@ export function GeneralTab({ config, onSave }: Props) {
         <div className="appearance-row">
           <div className="setting-row-main">
             <div className="setting-row-label">界面外观</div>
-            <div className="setting-row-description">同步应用于设置、预览与自动学习窗口</div>
           </div>
           <div className="appearance-options" role="radiogroup" aria-label="界面外观">
             {themes.map(t => (

@@ -124,15 +124,12 @@ export default function App() {
       </div>
 
       <footer className="preview-footer">
-        <span className="preview-hint">
-          {pinned ? '已固定，失焦不关闭' : '失焦自动同步剪贴板'}
-        </span>
         <button
           type="button"
           className={`preview-copy-btn${copied ? ' copied' : ''}`}
           onClick={handleCopy}
         >
-          {copied ? '已复制' : '复制全文'}
+          {copied ? '已复制' : '复制'}
         </button>
       </footer>
     </div>

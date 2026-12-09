@@ -23,7 +23,7 @@ export function ExtractTab({ config, onSave }: Props) {
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <SettingGroup title="识别模型">
-        <SettingRow label="图像识别模型" description="用于截屏文字提取、表格还原与图片翻译">
+        <SettingRow label="图像识别模型">
           <select
             className="select"
             value={extract.modelId || ''}
