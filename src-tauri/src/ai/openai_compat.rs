@@ -382,17 +382,15 @@ fn parse_sse(body: &str) -> Result<(String, TokenUsage), String> {
 }
 
 /// Qwen 3.8 Omni 思考档位映射：
-/// 阿里云百炼 qwen3.8-omni-flash 默认思考档位为 xhigh（长语音耗时 15-40 秒且偶发跑偏），
-/// 且 reasoning_effort 与 enable_thinking / thinking_budget 不可混用。
-/// 因此单传 reasoning_effort：关闭思考发 "none"，开启思考仅允许 "minimal" / "low"，
-/// 其余值（如从 Gemini 切换遗留的 "medium" / "high"）统一收敛为 "low"。
+/// 阿里云百炼 qwen3.8-omni-flash 原生标准档位只有 none / low / medium / xhigh（默认 xhigh），
+/// minimal 仅是映射到 low 的兼容别名，而 medium / xhigh 在语音转写下耗时长且易跑偏。
+/// 且 reasoning_effort 与 enable_thinking / thinking_budget 不可混用，
+/// 因此单传 reasoning_effort：关闭思考发 "none"，开启思考固定发 "low"。
 fn qwen_omni_reasoning_effort(thinking: &ThinkingConfig) -> String {
-    if !thinking.enabled {
-        return "none".to_string();
-    }
-    match thinking.level.trim().to_lowercase().as_str() {
-        "minimal" => "minimal".to_string(),
-        _ => "low".to_string(),
+    if thinking.enabled {
+        "low".to_string()
+    } else {
+        "none".to_string()
     }
 }
 
@@ -566,23 +564,14 @@ mod qwen_tests {
     }
 
     #[test]
-    fn audio_transcription_maps_minimal_and_low_thinking_levels() {
-        let minimal = ThinkingConfig { enabled: true, level: "MINIMAL".to_string() };
-        let req_min = qwen_omni_transcribe_request("audio", "prompt", "qwen3.8-omni-flash", &minimal);
-        let val_min = serde_json::to_value(req_min).unwrap();
-        assert_eq!(val_min["reasoning_effort"], "minimal");
-        assert!(val_min.get("enable_thinking").is_none());
-
-        let low = ThinkingConfig { enabled: true, level: "LOW".to_string() };
-        let req_low = qwen_omni_transcribe_request("audio", "prompt", "qwen3.8-omni-flash", &low);
-        let val_low = serde_json::to_value(req_low).unwrap();
-        assert_eq!(val_low["reasoning_effort"], "low");
-
-        // 高于 low 的档位收敛到 low，避免百炼默认/高档超时
-        let high = ThinkingConfig { enabled: true, level: "HIGH".to_string() };
-        let req_high = qwen_omni_transcribe_request("audio", "prompt", "qwen3.8-omni-flash", &high);
-        let val_high = serde_json::to_value(req_high).unwrap();
-        assert_eq!(val_high["reasoning_effort"], "low");
+    fn audio_transcription_uses_low_reasoning_effort_when_thinking_enabled() {
+        for level in ["MINIMAL", "LOW", "MEDIUM", "HIGH", ""] {
+            let thinking = ThinkingConfig { enabled: true, level: level.to_string() };
+            let req = qwen_omni_transcribe_request("audio", "prompt", "qwen3.8-omni-flash", &thinking);
+            let val = serde_json::to_value(req).unwrap();
+            assert_eq!(val["reasoning_effort"], "low");
+            assert!(val.get("enable_thinking").is_none());
+        }
     }
 }
 
