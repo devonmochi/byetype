@@ -381,6 +381,21 @@ fn parse_sse(body: &str) -> Result<(String, TokenUsage), String> {
     Ok((result, usage))
 }
 
+/// Qwen 3.8 Omni 思考档位映射：
+/// 阿里云百炼 qwen3.8-omni-flash 默认思考档位为 xhigh（长语音耗时 15-40 秒且偶发跑偏），
+/// 且 reasoning_effort 与 enable_thinking / thinking_budget 不可混用。
+/// 因此单传 reasoning_effort：关闭思考发 "none"，开启思考仅允许 "minimal" / "low"，
+/// 其余值（如从 Gemini 切换遗留的 "medium" / "high"）统一收敛为 "low"。
+fn qwen_omni_reasoning_effort(thinking: &ThinkingConfig) -> String {
+    if !thinking.enabled {
+        return "none".to_string();
+    }
+    match thinking.level.trim().to_lowercase().as_str() {
+        "minimal" => "minimal".to_string(),
+        _ => "low".to_string(),
+    }
+}
+
 fn qwen_omni_transcribe_request(
     audio_base64: &str,
     system_prompt: &str,
@@ -411,9 +426,9 @@ fn qwen_omni_transcribe_request(
         stream: Some(false),
         max_tokens: None,
         stream_options: None,
-        enable_thinking: Some(thinking.enabled),
+        enable_thinking: None,
         thinking: None,
-        reasoning_effort: None,
+        reasoning_effort: Some(qwen_omni_reasoning_effort(thinking)),
         reasoning: None,
         provider: None,
         chat_template_kwargs: None,
@@ -545,17 +560,29 @@ mod qwen_tests {
         let value = serde_json::to_value(request).unwrap();
 
         assert_eq!(value["stream"], false);
-        assert_eq!(value["enable_thinking"], false);
+        assert_eq!(value["reasoning_effort"], "none");
+        assert!(value.get("enable_thinking").is_none());
         assert!(value.get("stream_options").is_none());
     }
 
     #[test]
-    fn audio_transcription_can_enable_thinking() {
-        let thinking = ThinkingConfig { enabled: true, level: "HIGH".to_string() };
-        let request = qwen_omni_transcribe_request("audio", "prompt", "qwen3.8-omni-flash", &thinking);
-        let value = serde_json::to_value(request).unwrap();
+    fn audio_transcription_maps_minimal_and_low_thinking_levels() {
+        let minimal = ThinkingConfig { enabled: true, level: "MINIMAL".to_string() };
+        let req_min = qwen_omni_transcribe_request("audio", "prompt", "qwen3.8-omni-flash", &minimal);
+        let val_min = serde_json::to_value(req_min).unwrap();
+        assert_eq!(val_min["reasoning_effort"], "minimal");
+        assert!(val_min.get("enable_thinking").is_none());
 
-        assert_eq!(value["enable_thinking"], true);
+        let low = ThinkingConfig { enabled: true, level: "LOW".to_string() };
+        let req_low = qwen_omni_transcribe_request("audio", "prompt", "qwen3.8-omni-flash", &low);
+        let val_low = serde_json::to_value(req_low).unwrap();
+        assert_eq!(val_low["reasoning_effort"], "low");
+
+        // 高于 low 的档位收敛到 low，避免百炼默认/高档超时
+        let high = ThinkingConfig { enabled: true, level: "HIGH".to_string() };
+        let req_high = qwen_omni_transcribe_request("audio", "prompt", "qwen3.8-omni-flash", &high);
+        let val_high = serde_json::to_value(req_high).unwrap();
+        assert_eq!(val_high["reasoning_effort"], "low");
     }
 }
 

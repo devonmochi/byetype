@@ -69,7 +69,13 @@ export function TranscribeTab({ config, onSave }: Props) {
             <SettingRow label="启用思考" description="让模型在转写前先进行推理">
               <Toggle
                 checked={transcribe.thinking.enabled}
-                onChange={checked => updateTranscribeThinking({ enabled: checked })}
+                onChange={checked => {
+                  if (isTranscribeQwen && checked && transcribe.thinking.level !== 'MINIMAL' && transcribe.thinking.level !== 'LOW') {
+                    updateTranscribeThinking({ enabled: true, level: 'LOW' })
+                  } else {
+                    updateTranscribeThinking({ enabled: checked })
+                  }
+                }}
                 label="启用思考"
               />
             </SettingRow>
@@ -86,6 +92,20 @@ export function TranscribeTab({ config, onSave }: Props) {
                   <option value="LOW">低</option>
                   <option value="MEDIUM">中</option>
                   <option value="HIGH">高</option>
+                </select>
+              </SettingRow>
+            )}
+            {isTranscribeQwen && transcribe.thinking.enabled && (
+              <SettingRow label="思考深度" description="默认低档；仅保留极简/低两档，避免高档超时与跑偏">
+                <select
+                  className="select"
+                  value={transcribe.thinking.level === 'MINIMAL' ? 'MINIMAL' : 'LOW'}
+                  onChange={e => updateTranscribeThinking({ level: e.target.value as ThinkingConfig['level'] })}
+                  style={{ width: 120 }}
+                  aria-label="思考深度"
+                >
+                  <option value="MINIMAL">极简</option>
+                  <option value="LOW">低</option>
                 </select>
               </SettingRow>
             )}
